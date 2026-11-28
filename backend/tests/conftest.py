@@ -1,0 +1,48 @@
+import os
+import subprocess
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import pytest
+
+# Tests never call paid APIs: fake embeddings, separate database.
+os.environ.setdefault("ENV", "test")
+os.environ["EMBEDDINGS_PROVIDER"] = "fake"
+os.environ.setdefault(
+    "TEST_DATABASE_URL", "postgresql+psycopg://hireloop:hireloop@localhost:5432/hireloop_test"
+)
+os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
+
+BACKEND = Path(__file__).resolve().parents[1]
+SAMPLES = BACKEND.parent / "data" / "samples"
+
+
+@pytest.fixture(scope="session")
+def samples_dir() -> Path:
+    return SAMPLES
+
+
+def resume_bytes(slug: str) -> bytes:
+    return (SAMPLES / "resumes" / f"{slug}.pdf").read_bytes()
+
+
+@pytest.fixture(scope="session")
+def migrated_db() -> None:
+    """Apply migrations once per test session (skips if Postgres is not reachable)."""
+    result = subprocess.run(
+        ["alembic", "upgrade", "head"], cwd=BACKEND, capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        pytest.skip(f"database not available for integration tests:\n{result.stderr[-500:]}")
+
+
+@pytest.fixture
+async def session(migrated_db: None) -> AsyncIterator:
+    from sqlalchemy import text
+
+    from app.core.db import session_scope
+
+    async with session_scope() as s:
+        await s.execute(text("TRUNCATE jobs, audit_log, llm_usage CASCADE"))
+    async with session_scope() as s:
+        yield s

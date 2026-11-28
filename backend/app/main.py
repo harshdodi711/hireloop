@@ -1,0 +1,52 @@
+"""FastAPI application factory."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api.routes import health, jobs, search
+from app.core.db import get_engine
+from app.core.errors import HireLoopError, InvalidDocumentError, NotFoundError
+from app.core.logging import configure_logging, log
+
+_STATUS = {NotFoundError: 404, InvalidDocumentError: 422}
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    configure_logging()
+    log.info("api_starting")
+    yield
+    await get_engine().dispose()
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="HireLoop API",
+        version="0.1.0",
+        description="Agentic hiring pipeline with evidence-cited screening.",
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:3000"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(HireLoopError)
+    async def domain_error(_: Request, exc: HireLoopError) -> JSONResponse:
+        code = next((c for t, c in _STATUS.items() if isinstance(exc, t)), 400)
+        return JSONResponse(
+            status_code=code, content={"error": type(exc).__name__, "detail": str(exc)}
+        )
+
+    for module in (health, jobs, search):
+        app.include_router(module.router)
+    return app
+
+
+app = create_app()

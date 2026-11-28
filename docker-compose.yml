@@ -1,0 +1,33 @@
+# Local stack: Postgres (+pgvector) and the API.
+# `docker compose up -d db` for DB only (run the API with uv), or `docker compose up` for both.
+name: hireloop
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: hireloop
+      POSTGRES_PASSWORD: hireloop
+      POSTGRES_DB: hireloop
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hireloop"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://hireloop:hireloop@db:5432/hireloop
+    ports: ["8000:8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "alembic upgrade head && python -m app.serve"
+
+volumes:
+  pgdata:
