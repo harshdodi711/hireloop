@@ -4,10 +4,30 @@
 
 | Tool | Version | Install |
 | --- | --- | --- |
-| Python | 3.12+ | uv installs it for you |
-| uv | latest | `pip install uv` or see [docs.astral.sh/uv](https://docs.astral.sh/uv/) |
+| uv (Astral) | latest | See below. Manages Python, the virtual env, dependencies and tools |
+| Python | 3.12 | Installed by uv automatically from `backend/.python-version` |
 | Docker Desktop | latest | For Postgres + pgvector |
 | OpenRouter API key | — | [openrouter.ai/keys](https://openrouter.ai/keys) (optional for offline dev) |
+
+## 0. Install uv (Astral)
+
+Use Astral's standalone installer, not `pip install uv`, so uv is independent of any system Python.
+
+Windows (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+macOS / Linux:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Restart the terminal, then check: `uv --version`. Update later with `uv self update`.
+
+You never need to activate a virtual env: `uv sync` creates `backend/.venv` with the pinned Python and `uv run <cmd>` runs inside it. One-off tools run with `uvx`, e.g. `uvx pre-commit install`.
 
 ## 1. Configure
 
@@ -29,7 +49,7 @@ This starts Postgres 16 with pgvector on port 5432 and creates two databases: `h
 
 ```bash
 cd backend
-uv sync
+uv sync                      # installs Python 3.12 if missing, creates .venv, installs from uv.lock
 uv run alembic upgrade head
 ```
 

@@ -20,7 +20,7 @@ A recruiter drops in a job description and a pile of resumes. A team of LangGrap
 
 ## Quick start
 
-Prerequisites: [uv](https://docs.astral.sh/uv/), Docker Desktop, Python 3.12.
+Prerequisites: [uv by Astral](https://docs.astral.sh/uv/) and Docker Desktop. uv installs Python 3.12 itself; no separate Python or pip needed.
 
 ```bash
 cp .env.example .env            # add OPENROUTER_API_KEY (or set EMBEDDINGS_PROVIDER=fake)

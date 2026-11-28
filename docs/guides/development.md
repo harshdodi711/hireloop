@@ -9,7 +9,19 @@ uv run mypy app                                     # types
 uv run pytest                                       # tests
 ```
 
-Install the git hooks once so this runs on every commit: `uv run pre-commit install` (from the repo root).
+Install the git hooks once so this runs on every commit: `uvx pre-commit install` (from the repo root).
+
+## Dependencies (uv)
+
+```bash
+uv add httpx                 # runtime dependency -> pyproject.toml + uv.lock
+uv add --dev pytest-cov      # dev-only dependency
+uv remove httpx
+uv lock --upgrade-package langgraph   # bump one package
+uv sync                      # make .venv match uv.lock exactly
+```
+
+Always commit `pyproject.toml` and `uv.lock` together. Never `pip install` into the venv: `uv sync` removes anything not in the lock file.
 
 ## Code rules
 
