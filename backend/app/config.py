@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     model_fast: str = "openai/gpt-4.1-mini"  # screening: many calls, keep cheap
     model_strong: str = "openai/gpt-4.1"  # rubric + critic: few calls, need judgment
 
+    max_output_tokens: int = 2000  # caps what each call can reserve against the credit balance
+    screening_concurrency: int = Field(default=4, ge=1, description="Parallel screening calls")
+
     # Embeddings. "fake" = deterministic hash vectors for tests and offline dev.
     embeddings_provider: Literal["openrouter", "fake"] = "openrouter"
     embedding_model: str = "openai/text-embedding-3-small"

@@ -22,15 +22,18 @@ flowchart LR
 
 ## State
 
-```python
-class PipelineState(TypedDict):
-    job_id: str
-    rubric: Rubric | None
-    candidate_ids: list[str]
-    evaluations: Annotated[list[Evaluation], operator.add]  # merged from parallel branches
-    retry_counts: dict[str, int]
-    shortlist: list[str]
+See `backend/app/agents/state.py`. State holds plain dicts and ids (the checkpointer serialises it); parallel screening branches append to `screened` / `needs_review` through a reducer, and evaluations are written to Postgres.
+
+## Running it
+
+```text
+POST /jobs/{id}/pipeline/start      -> drafts the rubric, pauses (status: waiting_approval)
+GET  /jobs/{id}/pipeline            -> status, pending approval payload, progress counts
+POST /jobs/{id}/pipeline/decision   -> {"approved": true, "criteria": [...]} or {"approved": false, "feedback": "..."}
+GET  /jobs/{id}/ranking             -> ranked candidates with scores and cited evidence
 ```
+
+Runs execute as background tasks. On server start, any job still `running` continues from its last checkpoint.
 
 ## Reliability rules
 

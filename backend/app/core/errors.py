@@ -23,3 +23,7 @@ class PermanentError(HireLoopError):
 
 class NotAuthorizedError(HireLoopError):
     """A side-effecting action was attempted without an approved approval."""
+
+
+class ConflictError(HireLoopError):
+    """The request does not fit the current state (for example, a run is already in progress)."""

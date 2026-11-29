@@ -7,19 +7,27 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import health, jobs, search
+from app.agents.runtime import open_graph
+from app.api.routes import health, jobs, pipeline, search
 from app.core.db import get_engine
-from app.core.errors import HireLoopError, InvalidDocumentError, NotFoundError
+from app.core.errors import ConflictError, HireLoopError, InvalidDocumentError, NotFoundError
 from app.core.logging import configure_logging, log
+from app.services.pipeline import RunManager, resume_interrupted
 
-_STATUS = {NotFoundError: 404, InvalidDocumentError: 422}
+_STATUS = {NotFoundError: 404, InvalidDocumentError: 422, ConflictError: 409}
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
     log.info("api_starting")
-    yield
+    async with open_graph() as graph:
+        app.state.graph = graph
+        app.state.runs = RunManager()
+        # A crash mid-run loses nothing: pick up from the last checkpoint.
+        await resume_interrupted(graph, app.state.runs)
+        yield
+        await app.state.runs.cancel_all()
     await get_engine().dispose()
 
 
@@ -44,7 +52,7 @@ def create_app() -> FastAPI:
             status_code=code, content={"error": type(exc).__name__, "detail": str(exc)}
         )
 
-    for module in (health, jobs, search):
+    for module in (health, jobs, pipeline, search):
         app.include_router(module.router)
     return app
 

@@ -1,5 +1,7 @@
+import asyncio
 import os
 import subprocess
+import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -15,6 +17,14 @@ os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
 
 BACKEND = Path(__file__).resolve().parents[1]
 SAMPLES = BACKEND.parent / "data" / "samples"
+
+
+if sys.platform == "win32":
+
+    @pytest.fixture(scope="session")
+    def event_loop_policy() -> asyncio.AbstractEventLoopPolicy:
+        # psycopg's async mode cannot run on Windows' default proactor loop.
+        return asyncio.WindowsSelectorEventLoopPolicy()
 
 
 @pytest.fixture(scope="session")

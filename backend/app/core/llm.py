@@ -42,6 +42,7 @@ def get_chat_model(tier: Tier = "fast") -> BaseChatModel:
         base_url=s.openrouter_base_url,
         api_key=s.openrouter_api_key.get_secret_value(),
         temperature=0,
+        max_tokens=s.max_output_tokens,
         max_retries=3,
         timeout=60,
     )
