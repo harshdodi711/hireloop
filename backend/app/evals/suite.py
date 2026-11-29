@@ -263,7 +263,10 @@ async def check_consistency(ctx: Context) -> list[Metric]:
             worst,
             "≤ 0.30",
             worst <= 0.3,
-            detail=", ".join(f"{s}: {v:.2f}" for s, v in spreads.items()),
+            detail="; ".join(
+                f"{s}: gap {v:.2f} (runs {[round(_wscore(ctx, r), 2) for r in ctx.runs[s][:REPEATS]]})"
+                for s, v in spreads.items()
+            ),
         )
     ]
 
