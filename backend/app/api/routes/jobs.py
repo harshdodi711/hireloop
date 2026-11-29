@@ -5,12 +5,15 @@ from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.schemas import (
+    CandidateDetail,
     CandidateOut,
     IngestResponse,
     JobCreate,
     JobOut,
+    JobSummary,
 )
 from app.core.db import get_session
+from app.services import insight
 from app.services import jobs as svc
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -25,9 +28,21 @@ async def create_job(body: JobCreate, session: AsyncSession = Depends(get_sessio
     return JobOut.model_validate(job)
 
 
-@router.get("", response_model=list[JobOut])
-async def list_jobs(session: AsyncSession = Depends(get_session)) -> list[JobOut]:
-    return [JobOut.model_validate(j) for j in await svc.list_jobs(session)]
+@router.get("", response_model=list[JobSummary])
+async def list_jobs(session: AsyncSession = Depends(get_session)) -> list[JobSummary]:
+    jobs = await svc.list_jobs(session)
+    counts = await insight.job_counts(session, [j.id for j in jobs])
+    return [
+        JobSummary.model_validate(
+            {
+                **JobOut.model_validate(j).model_dump(),
+                "candidates_total": counts[j.id]["total"],
+                "candidates_scored": counts[j.id]["scored"],
+                "candidates_needs_review": counts[j.id]["needs_review"],
+            }
+        )
+        for j in jobs
+    ]
 
 
 @router.get("/{job_id}", response_model=JobOut)
@@ -62,3 +77,14 @@ async def list_candidates(
 ) -> list[CandidateOut]:
     await svc.get_job(session, job_id)
     return [CandidateOut.model_validate(c) for c in await svc.list_candidates(session, job_id)]
+
+
+@router.get("/{job_id}/candidates/{candidate_id}", response_model=CandidateDetail)
+async def candidate_detail(
+    job_id: uuid.UUID, candidate_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> CandidateDetail:
+    """Scores with quotes, the redacted resume, GitHub profile and interview questions."""
+    await svc.get_job(session, job_id)
+    return CandidateDetail.model_validate(
+        await insight.candidate_detail(session, job_id, candidate_id)
+    )

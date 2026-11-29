@@ -1,0 +1,188 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * HireLoop design tokens. Every colour, radius and font in the app comes from here.
+ * Rules: warm neutral surfaces, ONE accent (indigo), status colours only for status,
+ * 1px borders instead of shadows, small radii.
+ *
+ * Meaning of colour:
+ *   accent / "ai"  -> something the AI produced or proposes (a human has not decided yet)
+ *   success        -> done, or a human decision that was made
+ *   warning        -> needs attention (a gap, a retry, an override)
+ *   destructive    -> failed or rejected
+ */
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
+  --color-ai-border: var(--ai-border);
+  --color-highlight: var(--highlight);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.67);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) * 1.33);
+  --radius-xl: calc(var(--radius) * 1.67);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-3xl: calc(var(--radius) * 2.5);
+  --radius-4xl: calc(var(--radius) * 3);
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+:root {
+  --radius: 0.375rem;
+
+  --background: oklch(0.985 0.003 95);
+  --foreground: oklch(0.21 0.015 270);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.015 270);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.015 270);
+
+  --primary: oklch(0.49 0.2 277);
+  --primary-foreground: oklch(0.99 0.004 277);
+  --secondary: oklch(0.955 0.006 95);
+  --secondary-foreground: oklch(0.28 0.015 270);
+  --muted: oklch(0.963 0.005 95);
+  --muted-foreground: oklch(0.5 0.015 270);
+  --accent: oklch(0.955 0.02 277);
+  --accent-foreground: oklch(0.36 0.15 277);
+  --destructive: oklch(0.55 0.21 27);
+
+  --border: oklch(0.9 0.006 95);
+  --input: oklch(0.88 0.007 95);
+  --ring: oklch(0.6 0.15 277);
+
+  --success: oklch(0.5 0.13 155);
+  --success-soft: oklch(0.96 0.03 155);
+  --warning: oklch(0.52 0.13 65);
+  --warning-soft: oklch(0.965 0.045 90);
+  --ai: oklch(0.49 0.2 277);
+  --ai-soft: oklch(0.965 0.018 277);
+  --ai-border: oklch(0.84 0.07 277);
+  --highlight: oklch(0.93 0.09 95);
+
+  --sidebar: oklch(0.975 0.004 95);
+  --sidebar-foreground: oklch(0.28 0.015 270);
+  --sidebar-primary: oklch(0.49 0.2 277);
+  --sidebar-primary-foreground: oklch(0.99 0.004 277);
+  --sidebar-accent: oklch(0.945 0.012 277);
+  --sidebar-accent-foreground: oklch(0.36 0.15 277);
+  --sidebar-border: oklch(0.9 0.006 95);
+  --sidebar-ring: oklch(0.6 0.15 277);
+}
+
+.dark {
+  --background: oklch(0.175 0.012 270);
+  --foreground: oklch(0.95 0.005 95);
+  --card: oklch(0.21 0.014 270);
+  --card-foreground: oklch(0.95 0.005 95);
+  --popover: oklch(0.23 0.015 270);
+  --popover-foreground: oklch(0.95 0.005 95);
+
+  --primary: oklch(0.7 0.15 277);
+  --primary-foreground: oklch(0.18 0.03 277);
+  --secondary: oklch(0.27 0.013 270);
+  --secondary-foreground: oklch(0.93 0.005 95);
+  --muted: oklch(0.25 0.012 270);
+  --muted-foreground: oklch(0.7 0.015 270);
+  --accent: oklch(0.29 0.04 277);
+  --accent-foreground: oklch(0.88 0.06 277);
+  --destructive: oklch(0.68 0.19 25);
+
+  --border: oklch(0.3 0.014 270);
+  --input: oklch(0.33 0.015 270);
+  --ring: oklch(0.6 0.13 277);
+
+  --success: oklch(0.74 0.14 155);
+  --success-soft: oklch(0.26 0.04 155);
+  --warning: oklch(0.8 0.12 80);
+  --warning-soft: oklch(0.28 0.04 80);
+  --ai: oklch(0.74 0.13 277);
+  --ai-soft: oklch(0.255 0.04 277);
+  --ai-border: oklch(0.42 0.09 277);
+  --highlight: oklch(0.42 0.08 95);
+
+  --sidebar: oklch(0.195 0.013 270);
+  --sidebar-foreground: oklch(0.93 0.005 95);
+  --sidebar-primary: oklch(0.7 0.15 277);
+  --sidebar-primary-foreground: oklch(0.18 0.03 277);
+  --sidebar-accent: oklch(0.27 0.03 277);
+  --sidebar-accent-foreground: oklch(0.88 0.06 277);
+  --sidebar-border: oklch(0.3 0.014 270);
+  --sidebar-ring: oklch(0.6 0.13 277);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  /* Numbers line up in tables and score bars. */
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Respect the OS setting: no motion for people who ask for none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -33,7 +33,11 @@ async def list_jobs(session: AsyncSession) -> list[Job]:
 
 
 async def list_candidates(session: AsyncSession, job_id: uuid.UUID) -> list[Candidate]:
-    stmt = select(Candidate).where(Candidate.job_id == job_id).order_by(Candidate.created_at)
+    stmt = (
+        select(Candidate)
+        .where(Candidate.job_id == job_id)
+        .order_by(Candidate.created_at, Candidate.id)
+    )
     return list((await session.scalars(stmt)).all())
 
 

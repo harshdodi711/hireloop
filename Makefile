@@ -1,5 +1,5 @@
 # Run from the repo root. On Windows without make, copy the command after each target.
-.PHONY: setup db migrate samples seed dev test test-unit lint fmt typecheck
+.PHONY: setup db migrate samples seed dev web test test-unit lint fmt typecheck gen-api
 
 setup:      ## install backend deps
 	cd backend && uv sync
@@ -33,3 +33,9 @@ fmt:
 
 typecheck:
 	cd backend && uv run mypy app
+
+web:        ## run the web app on :3000
+	cd frontend && npm run dev
+
+gen-api:    ## regenerate frontend API types from the backend schema
+	cd frontend && npm run gen:api

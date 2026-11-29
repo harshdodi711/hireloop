@@ -21,3 +21,6 @@ node_modules/
 Thumbs.db
 .idea/
 .vscode/
+
+# Generated intermediate (the .d.ts derived from it is committed)
+frontend/openapi.json

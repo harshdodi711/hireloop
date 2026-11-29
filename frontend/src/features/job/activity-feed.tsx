@@ -1,0 +1,114 @@
+"use client";
+
+import { AnimatePresence, motion } from "motion/react";
+
+import type { ActivityItem } from "@/lib/api/types";
+import { timeAgo } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+import { useCandidateLabel } from "./candidate-names";
+
+type Tone = "neutral" | "ai" | "human" | "warn" | "bad";
+
+interface Line {
+  text: string;
+  tone: Tone;
+  candidateId?: string;
+}
+
+const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0));
+
+/** One plain-language sentence per audit row. Unknown actions are shown as-is, never hidden. */
+function describe(item: ActivityItem, label: (id: string) => string): Line {
+  const d = item.detail;
+  const candidateId = item.target.startsWith("candidate:") ? item.target.slice("candidate:".length) : undefined;
+  const who = candidateId ? label(candidateId) : "a candidate";
+
+  switch (item.action) {
+    case "rubric_drafted":
+      return { text: `Drafted a rubric with ${num(d.criteria)} criteria`, tone: "ai" };
+    case "rubric_approved":
+      return { text: "You approved the rubric", tone: "human" };
+    case "rubric_rejected":
+      return { text: "You rejected the rubric and asked for a redraft", tone: "human" };
+    case "screened": {
+      const tries = num(d.critic_attempts);
+      const extras = [tries > 1 ? `critic sent it back ${tries - 1}×` : null, d.github ? "GitHub used" : null].filter(Boolean);
+      return { text: `Scored ${who}${extras.length ? ` (${extras.join(", ")})` : ""}`, tone: "ai", candidateId };
+    }
+    case "needs_review":
+      return { text: `${who} needs review: ${String(d.reason ?? "scores could not be verified")}`, tone: "warn", candidateId };
+    case "ranked":
+      return { text: `Ranked ${num(d.candidates)} candidates by weighted score`, tone: "ai" };
+    case "shortlist_decided":
+      return { text: num(d.chosen) > 0 ? `You shortlisted ${num(d.chosen)}` : "You rejected the shortlist", tone: "human" };
+    case "drafted":
+      return { text: `Drafted ${num(d.drafts)} interview emails and question sets`, tone: "ai" };
+    case "outreach_decided":
+      return { text: `You approved ${num(d.approved)} email${num(d.approved) === 1 ? "" : "s"}`, tone: "human" };
+    case "sent":
+      return { text: `Invitation sent to ${who}`, tone: "neutral", candidateId };
+    case "send_failed":
+      return { text: `Could not send to ${who}: ${String(d.error ?? "unknown error")}`, tone: "bad", candidateId };
+    default:
+      if (item.actor === "agent:tool") {
+        const ok = d.ok !== false;
+        return {
+          text: `Tool ${item.action} ${ok ? "ran" : `failed: ${String(d.error ?? "")}`}`,
+          tone: ok ? "neutral" : "bad",
+        };
+      }
+      return { text: item.action.replaceAll("_", " "), tone: "neutral" };
+  }
+}
+
+const DOT: Record<Tone, string> = {
+  neutral: "bg-muted-foreground/50",
+  ai: "bg-ai",
+  human: "bg-success",
+  warn: "bg-warning",
+  bad: "bg-destructive",
+};
+
+export function ActivityFeed({ items, onOpen }: { items: ActivityItem[]; onOpen: (id: string) => void }) {
+  const label = useCandidateLabel();
+  if (items.length === 0) {
+    return <p className="text-sm text-muted-foreground">Nothing has happened yet. Activity appears here as agents work.</p>;
+  }
+  return (
+    <ul className="space-y-2.5" aria-live="polite">
+      <AnimatePresence initial={false}>
+        {items.map((item) => {
+          const line = describe(item, label);
+          const key = `${item.at}-${item.action}-${item.target}`;
+          return (
+            <motion.li
+              key={key}
+              layout="position"
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18 }}
+              className="flex gap-2.5 text-sm"
+            >
+              <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", DOT[line.tone])} aria-hidden />
+              <div className="min-w-0">
+                {line.candidateId ? (
+                  <button
+                    type="button"
+                    className="text-left hover:underline"
+                    onClick={() => onOpen(line.candidateId as string)}
+                  >
+                    {line.text}
+                  </button>
+                ) : (
+                  <p>{line.text}</p>
+                )}
+                <p className="text-2xs text-muted-foreground">{timeAgo(item.at)}</p>
+              </div>
+            </motion.li>
+          );
+        })}
+      </AnimatePresence>
+    </ul>
+  );
+}

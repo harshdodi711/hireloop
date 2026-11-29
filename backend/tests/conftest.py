@@ -56,3 +56,28 @@ async def session(migrated_db: None) -> AsyncIterator:
         await s.execute(text("TRUNCATE jobs, audit_log, llm_usage, github_profiles CASCADE"))
     async with session_scope() as s:
         yield s
+
+
+@pytest.fixture
+def fake(monkeypatch: pytest.MonkeyPatch):
+    """Replace the model with a scripted one, and make retries instant."""
+    from tenacity import wait_none
+
+    from app.agents import nodes
+    from app.core import llm
+    from app.tools import base
+    from tests.fakes import FakeLLM
+
+    f = FakeLLM()
+    monkeypatch.setattr(llm, "structured_call", f)
+    monkeypatch.setattr(nodes, "screen_wait", wait_none())
+    monkeypatch.setattr(base, "tool_wait", wait_none())
+    return f
+
+
+@pytest.fixture
+async def graph(migrated_db: None):
+    from app.agents.runtime import open_graph
+
+    async with open_graph() as g:
+        yield g

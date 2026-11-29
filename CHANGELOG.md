@@ -23,4 +23,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Outreach approval per email (approve, edit, reject), then `.ics` invite and email sent via guarded tools. `EMAIL_PROVIDER=log` by default.
 - `guarded_tool`: timeout, retries, audit log, approval check and send-once guarantee for side-effect tools.
 - `GET /jobs/{id}/approvals` approvals inbox; `/pipeline/decision` now answers rubric, shortlist and outreach approvals.
+- Web UI (`frontend/`): jobs list, new-job form with resume dropzone, job page with Board, Workflow and Approvals tabs, candidate evidence drawer with quotes highlighted in the redacted resume, blind view, light/dark theme.
+- Live updates: `GET /jobs/{id}/events` (server-sent events) drives the board, workflow and activity feed.
+- `GET /jobs/{id}/candidates/{id}` (scores, redacted resume chunks, GitHub profile, interview questions); job list now includes progress counts; `GET /ranking` is empty (not an error) before the rubric is approved.
+- Fixed: candidate order was unstable when resumes were uploaded together, which made blind labels shift between refreshes.
 - Candidates that fail screening three times move to `needs_review`; the job continues.

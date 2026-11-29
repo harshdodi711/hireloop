@@ -70,7 +70,19 @@ uv run python -m app.serve
 
 Open http://localhost:8000/docs for the interactive API.
 
-## 6. Run the tests
+## 6. Run the web app
+
+In a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:3000, create a job, add resumes, press **Start screening**. See the [frontend guide](frontend.md).
+
+## 7. Run the tests
 
 ```bash
 uv run pytest              # unit + integration (needs the database)

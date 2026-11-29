@@ -129,7 +129,7 @@ async def approve_rubric(state: PipelineState) -> dict[str, Any]:
         ids = await s.scalars(
             select(m.Candidate.id)
             .where(m.Candidate.job_id == job_id)
-            .order_by(m.Candidate.created_at)
+            .order_by(m.Candidate.created_at, m.Candidate.id)
         )
         return {
             "approved": True,

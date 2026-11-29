@@ -151,3 +151,50 @@ class RankingOut(BaseModel):
     criteria: list[dict[str, Any]]
     ranking: list[RankedCandidate]
     needs_review: list[NeedsReview]
+
+
+# ---------- UI views ----------
+
+
+class JobSummary(JobOut):
+    candidates_total: int
+    candidates_scored: int
+    candidates_needs_review: int
+
+
+class ChunkOut(BaseModel):
+    id: uuid.UUID
+    section: str
+    page: int
+    text: str
+
+
+class CandidateEvaluation(EvaluationOut):
+    weight: float | None
+    must_have: bool
+
+
+class RankInfo(BaseModel):
+    rank: int
+    of: int
+    score: float
+    must_have_gaps: list[str]
+
+
+class InterviewQuestionOut(BaseModel):
+    criterion: str
+    question: str
+    why: str
+
+
+class CandidateDetail(BaseModel):
+    id: uuid.UUID
+    display_name: str
+    stage: CandidateStage
+    github_username: str | None
+    flags: list[str]
+    rank: RankInfo | None
+    evaluations: list[CandidateEvaluation]
+    chunks: list[ChunkOut]
+    github: dict[str, Any] | None
+    interview_questions: list[InterviewQuestionOut]
