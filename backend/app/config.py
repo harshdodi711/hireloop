@@ -31,6 +31,30 @@ class Settings(BaseSettings):
     max_output_tokens: int = 2000  # caps what each call can reserve against the credit balance
     screening_concurrency: int = Field(default=4, ge=1, description="Parallel screening calls")
 
+    # Critic and shortlist
+    critic_max_retries: int = 2  # re-screens after the critic rejects, before needs_review
+    shortlist_size: int = 5
+
+    # Tools. GitHub enrichment only runs with a token (anonymous limits are 60 requests/hour).
+    github_token: SecretStr = SecretStr("")
+    github_cache_hours: int = 24
+    tool_timeout_seconds: float = 20.0
+
+    # Email: "log" only records the message; "resend" really sends it.
+    email_provider: Literal["log", "resend"] = "log"
+    resend_api_key: SecretStr = SecretStr("")
+    email_from: str = "HireLoop <onboarding@resend.dev>"
+    # Resend's free plan without a verified domain only delivers to your own address.
+    email_redirect_to: str = ""
+
+    # Interview scheduling (interviewer working hours, until Google Calendar is wired in)
+    interviewer_name: str = "The hiring team"
+    interviewer_email: str = "hiring@example.com"
+    interview_slot_minutes: int = 45
+    interview_day_start_hour: int = 10
+    interview_day_end_hour: int = 17
+    interview_utc_offset_minutes: int = 330  # IST
+
     # Embeddings. "fake" = deterministic hash vectors for tests and offline dev.
     embeddings_provider: Literal["openrouter", "fake"] = "openrouter"
     embedding_model: str = "openai/text-embedding-3-small"
@@ -47,6 +71,10 @@ class Settings(BaseSettings):
 
     # Paths
     samples_dir: Path = REPO_ROOT / "data" / "samples"
+
+    @property
+    def github_enabled(self) -> bool:
+        return bool(self.github_token.get_secret_value())
 
     @property
     def langfuse_enabled(self) -> bool:

@@ -5,7 +5,7 @@ from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_graph, get_runs
-from app.api.schemas import DecisionIn, PipelineStatus, RankingOut
+from app.api.schemas import ApprovalOut, DecisionIn, PipelineStatus, RankingOut
 from app.core.db import get_session
 from app.services import pipeline as svc
 from app.services.pipeline import RunManager
@@ -44,7 +44,7 @@ async def decide(
     graph: CompiledStateGraph = Depends(get_graph),
     runs: RunManager = Depends(get_runs),
 ) -> PipelineStatus:
-    """Approve, edit or reject whatever the pipeline is waiting on (today: the rubric)."""
+    """Answer the pending approval: the rubric, the shortlist or the outreach emails."""
     await svc.decide(session, graph, runs, job_id, body.model_dump(mode="json"))
     return PipelineStatus.model_validate(await svc.get_status(session, graph, job_id))
 
@@ -52,3 +52,11 @@ async def decide(
 @router.get("/ranking", response_model=RankingOut)
 async def ranking(job_id: uuid.UUID, session: AsyncSession = Depends(get_session)) -> RankingOut:
     return RankingOut.model_validate(await svc.get_ranking(session, job_id))
+
+
+@router.get("/approvals", response_model=list[ApprovalOut])
+async def approvals(
+    job_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+) -> list[ApprovalOut]:
+    """The approvals inbox: every rubric, shortlist and email draft for this job."""
+    return [ApprovalOut.model_validate(a) for a in await svc.list_approvals(session, job_id)]

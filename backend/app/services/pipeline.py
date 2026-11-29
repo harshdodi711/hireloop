@@ -172,6 +172,12 @@ async def get_status(
     }
 
 
+async def list_approvals(session: AsyncSession, job_id: uuid.UUID) -> list[m.Approval]:
+    await jobs_svc.get_job(session, job_id)
+    stmt = select(m.Approval).where(m.Approval.job_id == job_id).order_by(m.Approval.created_at)
+    return list((await session.scalars(stmt)).all())
+
+
 async def get_ranking(session: AsyncSession, job_id: uuid.UUID) -> dict[str, Any]:
     """Ranked candidates with per-criterion scores and cited evidence (recruiter view)."""
     await jobs_svc.get_job(session, job_id)

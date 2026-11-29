@@ -211,3 +211,14 @@ class AuditLog(TimestampMixin, Base):
     action: Mapped[str] = mapped_column(String(100))
     target: Mapped[str] = mapped_column(String(200))
     detail: Mapped[dict[str, Any]] = mapped_column(default=dict)
+
+
+class GithubProfile(Base):
+    """Cache of public GitHub lookups, so reruns and retries do not spend rate limit."""
+
+    __tablename__ = "github_profiles"
+
+    username: Mapped[str] = mapped_column(String(100), primary_key=True)
+    found: Mapped[bool]
+    data: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

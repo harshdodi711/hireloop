@@ -53,6 +53,6 @@ async def session(migrated_db: None) -> AsyncIterator:
     from app.core.db import session_scope
 
     async with session_scope() as s:
-        await s.execute(text("TRUNCATE jobs, audit_log, llm_usage CASCADE"))
+        await s.execute(text("TRUNCATE jobs, audit_log, llm_usage, github_profiles CASCADE"))
     async with session_scope() as s:
         yield s

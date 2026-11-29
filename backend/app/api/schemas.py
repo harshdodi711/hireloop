@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.models import CandidateStage, JobStatus
+from app.core.models import ApprovalKind, ApprovalStatus, CandidateStage, JobStatus
 
 
 class JobCreate(BaseModel):
@@ -73,14 +73,41 @@ class CriterionIn(BaseModel):
     must_have: bool = False
 
 
+class OutreachDecision(BaseModel):
+    approval_id: uuid.UUID
+    approved: bool
+    subject: str | None = Field(default=None, description="Edited subject")
+    body: str | None = Field(default=None, description="Edited email body")
+
+
 class DecisionIn(BaseModel):
-    """The recruiter's answer to a pending approval."""
+    """The recruiter's answer to whatever the pipeline is waiting on.
+
+    Rubric: `approved`, optionally edited `criteria`, or `feedback` when rejecting.
+    Shortlist: `approved`, optionally `candidate_ids` to override the suggestion.
+    Outreach: `approved` applies to every draft unless `outreach` decides them one by one.
+    """
 
     approved: bool
     criteria: list[CriterionIn] | None = Field(
         default=None, min_length=1, description="Edited rubric; omit to keep the draft as it is"
     )
     feedback: str | None = Field(default=None, description="Why a rubric was rejected")
+    candidate_ids: list[uuid.UUID] | None = Field(
+        default=None, description="Shortlist override; omit to accept the suggestion"
+    )
+    outreach: list[OutreachDecision] | None = None
+
+
+class ApprovalOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    kind: ApprovalKind
+    status: ApprovalStatus
+    payload: dict[str, Any]
+    created_at: datetime
+    decided_at: datetime | None
 
 
 class PipelineStatus(BaseModel):

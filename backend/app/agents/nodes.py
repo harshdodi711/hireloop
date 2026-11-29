@@ -7,24 +7,30 @@ Interrupt nodes re-run from the top when resumed, so nothing with side effects r
 import asyncio
 import json
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from langgraph.graph import END
 from langgraph.types import Send, interrupt
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
 
+from app.agents.critic import evidence_issues, judge_support
 from app.agents.scoring import normalise_screening, rank_candidates
 from app.agents.state import PipelineState, RubricDraft, ScreeningResult
 from app.config import get_settings
+from app.core import llm
 from app.core import models as m
 from app.core.db import session_scope
-from app.core.errors import NotFoundError, PermanentError
-from app.core.llm import load_prompt, structured_call
+from app.core.errors import CriticRejectedError, NotFoundError, PermanentError
+from app.core.llm import load_prompt
 from app.core.logging import log
-from app.rag.retrieve import SearchHit, search
+from app.rag.retrieve import search
 from app.services import jobs as jobs_svc
+from app.tools.github import get_github_profile, profile_text
 
 CHUNKS_PER_CRITERION = 3
 SCREEN_ATTEMPTS = 3
@@ -55,7 +61,7 @@ async def draft_rubric(state: PipelineState) -> dict[str, Any]:
     job_id = uuid.UUID(state["job_id"])
     async with session_scope() as s:
         job = await jobs_svc.get_job(s, job_id)
-        draft = await structured_call(
+        draft = await llm.structured_call(
             RubricDraft,
             "rubric",
             tier="strong",
@@ -151,45 +157,97 @@ def route_after_approval(state: PipelineState) -> list[Send] | str:
 # ---------- screening ----------
 
 
-def _format_chunks(chunks: dict[str, SearchHit]) -> str:
-    return "\n\n".join(
-        f"[{cid}] ({h.section}, page {h.page})\n{h.text}" for cid, h in chunks.items()
-    )
+@dataclass(frozen=True)
+class Source:
+    """Text the model may cite: a resume chunk or the candidate's public GitHub profile."""
+
+    label: str
+    text: str
+
+
+def _format_sources(sources: dict[str, Source]) -> str:
+    return "\n\n".join(f"[{sid}] ({src.label})\n{src.text}" for sid, src in sources.items())
+
+
+async def _gather_sources(
+    session: AsyncSession,
+    job_id: uuid.UUID,
+    candidate: m.Candidate,
+    criteria: list[dict[str, Any]],
+) -> dict[str, Source]:
+    sources: dict[str, Source] = {}
+    for c in criteria:
+        hits = await search(
+            session,
+            f"{c['name']} {c['description']}",
+            job_id=job_id,
+            candidate_id=candidate.id,
+            k=CHUNKS_PER_CRITERION,
+        )
+        for h in hits:
+            sources.setdefault(str(h.chunk_id), Source(f"{h.section}, page {h.page}", h.text))
+    if not sources:
+        raise PermanentError("no resume text to screen")
+
+    if get_settings().github_enabled and candidate.github_username:
+        result = await get_github_profile(candidate.github_username)
+        if result.ok and result.data.get("found"):
+            sid = f"github:{result.data['username']}"
+            sources[sid] = Source("GitHub public profile", profile_text(result.data))
+        elif not result.ok:
+            log.info("github_unavailable", candidate_id=str(candidate.id), error=result.error)
+    return sources
 
 
 async def _screen_once(
     job_id: uuid.UUID, candidate_id: uuid.UUID, criteria: list[dict[str, Any]]
 ) -> int:
+    """Screen, let the critic check it, re-screen with feedback, then save.
+
+    Nothing is written until the critic passes the scores. If it still objects after
+    `critic_max_retries` re-screens, the candidate goes to needs_review.
+    """
+    settings = get_settings()
     async with session_scope() as s:
         job = await jobs_svc.get_job(s, job_id)
-        chunks: dict[str, SearchHit] = {}
-        for c in criteria:
-            hits = await search(
-                s,
-                f"{c['name']} {c['description']}",
+        candidate = await s.get(m.Candidate, candidate_id)
+        if candidate is None:
+            raise NotFoundError(f"candidate {candidate_id} not found")
+        sources = await _gather_sources(s, job_id, candidate, criteria)
+        texts = {sid: src.text for sid, src in sources.items()}
+
+        feedback = "none"
+        issues: list[str] = []
+        rows: list[dict[str, Any]] = []
+        attempt = 0
+        for attempt in range(1, settings.critic_max_retries + 2):
+            result = await llm.structured_call(
+                ScreeningResult,
+                "screen",
+                tier="fast",
+                session=s,
+                node="screen_candidate",
                 job_id=job_id,
                 candidate_id=candidate_id,
-                k=CHUNKS_PER_CRITERION,
+                job_title=job.title,
+                rubric=json.dumps(criteria, indent=2),
+                resume_chunks=_format_sources(sources),
+                feedback=feedback,
             )
-            for h in hits:
-                chunks.setdefault(str(h.chunk_id), h)
-        if not chunks:
-            raise PermanentError("no resume text to screen")
+            rows = normalise_screening(result, criteria, texts)
+            issues = evidence_issues(rows) or await judge_support(
+                s, job_id=job_id, candidate_id=candidate_id, criteria=criteria, rows=rows
+            )
+            if not issues:
+                break
+            log.info(
+                "critic_rejected", candidate_id=str(candidate_id), attempt=attempt, issues=issues
+            )
+            feedback = " | ".join(issues)
+        else:
+            raise CriticRejectedError("critic rejected the scores: " + "; ".join(issues))
 
-        result = await structured_call(
-            ScreeningResult,
-            "screen",
-            tier="fast",
-            session=s,
-            node="screen_candidate",
-            job_id=job_id,
-            candidate_id=candidate_id,
-            job_title=job.title,
-            rubric=json.dumps(criteria, indent=2),
-            resume_chunks=_format_chunks(chunks),
-        )
-        rows = normalise_screening(result, criteria, {cid: h.text for cid, h in chunks.items()})
-        model_name = get_settings().model_fast
+        model_name = settings.model_fast
         version = load_prompt("screen")[2]
         stmt = insert(m.Evaluation).values(
             [
@@ -210,15 +268,15 @@ async def _screen_once(
                 },
             )
         )
-        candidate = await s.get(m.Candidate, candidate_id)
-        if candidate is not None:
-            candidate.stage = m.CandidateStage.SCREENING
+        candidate.stage = m.CandidateStage.SCREENING
         s.add(
             _audit(
                 "agent:screen_candidate",
                 "screened",
                 f"candidate:{candidate_id}",
                 criteria=len(rows),
+                critic_attempts=attempt,
+                github=any(sid.startswith("github:") for sid in sources),
             )
         )
         return len(rows)
@@ -239,6 +297,7 @@ async def _mark_needs_review(candidate_id: uuid.UUID, reason: str) -> None:
 async def screen_candidate(payload: dict[str, Any]) -> dict[str, Any]:
     """Score one candidate. Runs once per candidate in parallel via `Send`.
 
+    The critic loop runs inside this node so a candidate is saved only once its scores pass.
     After the retries run out the candidate goes to `needs_review` and the job carries on.
     """
     job_id = uuid.UUID(payload["job_id"])
@@ -264,11 +323,13 @@ async def screen_candidate(payload: dict[str, Any]) -> dict[str, Any]:
     return {"screened": [cid]}
 
 
-# ---------- ranking ----------
+# ---------- ranking and shortlist proposal ----------
 
 
 async def rank(state: PipelineState) -> dict[str, Any]:
+    """Rank in code, then queue the shortlist for the recruiter's approval."""
     job_id = uuid.UUID(state["job_id"])
+    size = get_settings().shortlist_size
     screened = [uuid.UUID(c) for c in state.get("screened", [])]
     scores: dict[str, dict[str, float]] = {}
     async with session_scope() as s:
@@ -281,6 +342,46 @@ async def rank(state: PipelineState) -> dict[str, Any]:
             for candidate_id, criterion, score in rows.all():
                 scores.setdefault(str(candidate_id), {})[criterion] = score
         job = await jobs_svc.get_job(s, job_id)
-        job.status = m.JobStatus.DONE
-        s.add(_audit("agent:rank", "ranked", f"job:{job_id}", candidates=len(scores)))
-    return {"ranking": rank_candidates(state["rubric"], scores)}
+        ranking = rank_candidates(state["rubric"], scores)
+        s.add(_audit("agent:rank", "ranked", f"job:{job_id}", candidates=len(ranking)))
+        if not ranking:
+            job.status = m.JobStatus.DONE  # nothing to shortlist
+            return {"ranking": [], "shortlist": []}
+
+        names = {
+            c.id: c.display_name
+            for c in (
+                await s.scalars(select(m.Candidate).where(m.Candidate.id.in_(screened)))
+            ).all()
+        }
+        top = [
+            {**r, "display_name": names[uuid.UUID(r["candidate_id"])]}
+            for r in ranking[: max(size * 2, 10)]
+        ]
+        suggested = [r["candidate_id"] for r in ranking if not r["must_have_gaps"]][:size]
+        payload = {"candidates": top, "suggested": suggested}
+
+        # Idempotent: a re-run after a crash refreshes the open proposal instead of adding one.
+        approval = await s.scalar(
+            select(m.Approval).where(
+                m.Approval.job_id == job_id,
+                m.Approval.kind == m.ApprovalKind.SHORTLIST,
+                m.Approval.status == m.ApprovalStatus.PENDING,
+            )
+        )
+        if approval is None:
+            approval = m.Approval(job_id=job_id, kind=m.ApprovalKind.SHORTLIST, payload=payload)
+            s.add(approval)
+        else:
+            approval.payload = payload
+        await s.flush()
+        job.status = m.JobStatus.WAITING_APPROVAL
+        return {
+            "ranking": ranking,
+            "shortlist_approval_id": str(approval.id),
+            "shortlist_payload": payload,
+        }
+
+
+def route_after_rank(state: PipelineState) -> str:
+    return "approve_shortlist" if state.get("ranking") else END

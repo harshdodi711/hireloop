@@ -27,3 +27,7 @@ class NotAuthorizedError(HireLoopError):
 
 class ConflictError(HireLoopError):
     """The request does not fit the current state (for example, a run is already in progress)."""
+
+
+class CriticRejectedError(PermanentError):
+    """The critic still found unsupported scores after the allowed re-screens."""

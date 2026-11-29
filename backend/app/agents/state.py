@@ -41,6 +41,26 @@ class ScreeningResult(BaseModel):
     scores: list[ScoredCriterion]
 
 
+class Verdict(BaseModel):
+    criterion: str
+    supported: bool
+    reason: str
+
+
+class CriticReport(BaseModel):
+    verdicts: list[Verdict]
+
+
+class InterviewQuestion(BaseModel):
+    criterion: str
+    question: str
+    why: str
+
+
+class InterviewKit(BaseModel):
+    questions: list[InterviewQuestion]
+
+
 class PipelineState(TypedDict, total=False):
     job_id: str
     rubric_id: str
@@ -52,3 +72,8 @@ class PipelineState(TypedDict, total=False):
     screened: Annotated[list[str], operator.add]
     needs_review: Annotated[list[str], operator.add]
     ranking: list[dict[str, Any]]
+    shortlist_approval_id: str
+    shortlist_payload: dict[str, Any]
+    shortlist: list[str]  # candidate ids the recruiter approved
+    outreach_ids: list[str]  # outreach approvals drafted for the shortlist
+    approved_outreach: list[str]  # outreach approvals the recruiter approved
