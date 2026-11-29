@@ -160,6 +160,7 @@ class JobSummary(JobOut):
     candidates_total: int
     candidates_scored: int
     candidates_needs_review: int
+    waiting_on: ApprovalKind | None = None  # the approval this job is waiting for you to make
 
 
 class ChunkOut(BaseModel):
@@ -198,3 +199,66 @@ class CandidateDetail(BaseModel):
     chunks: list[ChunkOut]
     github: dict[str, Any] | None
     interview_questions: list[InterviewQuestionOut]
+
+
+class UsageBucket(BaseModel):
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+
+
+class NodeUsage(UsageBucket):
+    node: str
+
+
+class CandidateUsage(UsageBucket):
+    candidate_id: uuid.UUID
+
+
+class UsageOut(BaseModel):
+    total: UsageBucket
+    by_node: list[NodeUsage]
+    by_candidate: list[CandidateUsage]
+    avg_cost_per_candidate: float | None
+    unpriced_models: list[str]
+    langfuse_enabled: bool
+
+
+class OverviewTotals(BaseModel):
+    jobs: int
+    active_jobs: int
+    candidates: int
+    scored: int
+    needs_review: int
+
+
+class WaitingItem(BaseModel):
+    approval_id: uuid.UUID
+    kind: ApprovalKind
+    job_id: uuid.UUID
+    job_title: str
+    created_at: datetime
+
+
+class JobCost(BaseModel):
+    job_id: uuid.UUID
+    job_title: str
+    created_at: datetime
+    calls: int
+    tokens: int
+    cost_usd: float
+
+
+class OverviewCost(BaseModel):
+    total_usd: float
+    per_scored_candidate_usd: float | None
+    by_job: list[JobCost]
+    unpriced_models: list[str]
+
+
+class OverviewOut(BaseModel):
+    totals: OverviewTotals
+    stages: dict[str, int]
+    waiting_on_you: list[WaitingItem]
+    cost: OverviewCost

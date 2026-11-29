@@ -26,7 +26,7 @@ Always commit `pyproject.toml` and `uv.lock` together. Never `pip install` into 
 ## Code rules
 
 1. **Layers only call downward:** `api → services → rag / agents → core`. Routes contain no business logic.
-2. **Use the shared helpers.** Model calls → `core.llm.structured_call`. Retrieval → `rag.retrieve.search`. Side effects → `tools.base.guarded_tool` (Day 3).
+2. **Use the shared helpers.** Model calls → `core.llm.structured_call`. Retrieval → `rag.retrieve.search`. Side effects → `tools.base.guarded_tool`.
 3. **Settings only from `app.config.get_settings()`.** No `os.environ` elsewhere.
 4. **Writes are idempotent.** Assume any node can run twice.
 5. **Untrusted text is data.** Resume text goes inside delimiters in prompts and never decides control flow.

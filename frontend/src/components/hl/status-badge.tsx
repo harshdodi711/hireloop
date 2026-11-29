@@ -1,7 +1,8 @@
-import { cn } from "@/lib/utils";
 import type { CandidateStage, JobStatus } from "@/lib/api/client";
+import { matchLabel, STAGE_LABEL } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 
-type Tone = "neutral" | "ai" | "warning" | "success" | "danger";
+export type Tone = "neutral" | "ai" | "warning" | "success" | "danger";
 
 const TONE: Record<Tone, { chip: string; dot: string }> = {
   neutral: { chip: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
@@ -38,8 +39,8 @@ export function Chip({
 }
 
 const JOB: Record<JobStatus, { label: string; tone: Tone; pulse?: boolean }> = {
-  draft: { label: "Draft", tone: "neutral" },
-  running: { label: "Running", tone: "ai", pulse: true },
+  draft: { label: "Not started", tone: "neutral" },
+  running: { label: "AI working", tone: "ai", pulse: true },
   waiting_approval: { label: "Needs you", tone: "warning" },
   done: { label: "Done", tone: "success" },
   failed: { label: "Failed", tone: "danger" },
@@ -54,16 +55,21 @@ export function JobStatusBadge({ status }: { status: JobStatus }) {
   );
 }
 
-const STAGE: Record<CandidateStage, { label: string; tone: Tone }> = {
-  new: { label: "New", tone: "neutral" },
-  screening: { label: "Scored", tone: "ai" },
-  needs_review: { label: "Needs review", tone: "warning" },
-  shortlisted: { label: "Shortlisted", tone: "success" },
-  interview: { label: "Interview", tone: "success" },
-  rejected: { label: "Rejected", tone: "danger" },
+const STAGE_TONE: Record<CandidateStage, Tone> = {
+  new: "neutral",
+  screening: "ai",
+  needs_review: "warning",
+  shortlisted: "success",
+  interview: "success",
+  rejected: "danger",
 };
 
 export function StageBadge({ stage }: { stage: CandidateStage }) {
-  const s = STAGE[stage];
-  return <Chip tone={s.tone}>{s.label}</Chip>;
+  return <Chip tone={STAGE_TONE[stage]}>{STAGE_LABEL[stage]}</Chip>;
+}
+
+/** "Strong match" and friends: the score as a word. */
+export function MatchChip({ score }: { score: number }) {
+  const m = matchLabel(score);
+  return <Chip tone={m.tone === "ai" ? "ai" : m.tone}>{m.label}</Chip>;
 }

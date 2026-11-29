@@ -15,7 +15,7 @@ import { RubricEditor } from "./rubric-editor";
 import { ShortlistReview } from "./shortlist-review";
 
 const KIND_LABEL: Record<Approval["kind"], string> = {
-  rubric: "Rubric",
+  rubric: "Criteria",
   shortlist: "Shortlist",
   outreach: "Interview email",
 };
@@ -95,7 +95,7 @@ export function ApprovalCenter({
         <EmptyState
           icon={<Inbox />}
           title="Nothing to approve yet"
-          description="Start screening. The AI drafts a rubric first, and it will appear here for your approval."
+          description="Start screening. The AI drafts the criteria first, and they will appear here for your approval."
         />
       )}
       {!pending && (status === "running" || status === "waiting_approval") && (

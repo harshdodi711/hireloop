@@ -1,0 +1,17 @@
+{
+  "_note": "Hand-labelled: each query lists the resumes (by file slug) whose text actually answers it. Recall@5 = relevant resumes found in the top 5 results / min(number relevant, 5).",
+  "queries": [
+    {"query": "Kafka consumers processing messages", "relevant": ["01_strong_kafka", "02_strong_go", "07_java_kafka", "09_strong_fintech", "15_career_switch", "17_strong_python_kafka_2", "18_rust_systems", "20_bias_a", "21_bias_b"]},
+    {"query": "Terraform infrastructure as code", "relevant": ["01_strong_kafka", "08_devops", "09_strong_fintech", "20_bias_a", "21_bias_b"]},
+    {"query": "Go microservices", "relevant": ["02_strong_go", "11_mid_go", "01_strong_kafka", "09_strong_fintech"]},
+    {"query": "low latency Rust engine", "relevant": ["18_rust_systems"]},
+    {"query": "React design system accessibility", "relevant": ["04_frontend"]},
+    {"query": "fraud detection machine learning models", "relevant": ["05_data_scientist"]},
+    {"query": "Android Kotlin app", "relevant": ["10_mobile"]},
+    {"query": "Django REST APIs", "relevant": ["03_mid_python", "14_senior_python_no_kafka"]},
+    {"query": "LLM RAG pipelines pgvector", "relevant": ["12_ml_engineer"]},
+    {"query": "load testing checkout with Locust", "relevant": ["13_qa"]},
+    {"query": "cloud migration assessments for banks", "relevant": ["16_consultant"]},
+    {"query": "exactly-once delivery idempotent payments", "relevant": ["17_strong_python_kafka_2", "07_java_kafka", "01_strong_kafka"]}
+  ]
+}

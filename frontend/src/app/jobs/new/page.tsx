@@ -10,7 +10,7 @@ export default function NewJobPage() {
     <Page className="max-w-3xl">
       <PageHeader
         title="New job"
-        description="Describe the role and add resumes. You will review the rubric before any candidate is scored."
+        description="Describe the role and add resumes. You will review the criteria before any candidate is scored."
       />
       <NewJobForm />
     </Page>

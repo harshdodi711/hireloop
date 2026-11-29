@@ -18,6 +18,11 @@ export type RankedCandidate = S["RankedCandidate"];
 export type Approval = S["ApprovalOut"];
 export type IngestResponse = S["IngestResponse"];
 export type DecisionBody = S["DecisionIn"];
+export type Usage = S["UsageOut"];
+export type Overview = S["OverviewOut"];
+export type WaitingItem = S["WaitingItem"];
+export type EvalReport = S["EvalReport"];
+export type EvalMetric = S["Metric"];
 export type JobStatus = Job["status"];
 export type CandidateStage = Candidate["stage"];
 
@@ -63,6 +68,7 @@ const json = (body: unknown): RequestInit => ({
 
 export const api = {
   health: () => request<{ status: string; database: string }>("/health"),
+  overview: () => request<Overview>("/overview"),
   jobs: {
     list: () => request<JobSummary[]>("/jobs"),
     get: (id: string) => request<Job>(`/jobs/${id}`),
@@ -73,8 +79,12 @@ export const api = {
       return request<IngestResponse>(`/jobs/${id}/resumes`, { method: "POST", body: form });
     },
     candidates: (id: string) => request<Candidate[]>(`/jobs/${id}/candidates`),
+    usage: (id: string) => request<Usage>(`/jobs/${id}/usage`),
     candidate: (id: string, candidateId: string) =>
       request<CandidateDetail>(`/jobs/${id}/candidates/${candidateId}`),
+  },
+  evals: {
+    latest: () => request<EvalReport | null>("/evals/latest"),
   },
   pipeline: {
     status: (id: string) => request<PipelineStatus>(`/jobs/${id}/pipeline`),

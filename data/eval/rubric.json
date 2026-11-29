@@ -1,0 +1,10 @@
+[
+  {"name": "Production Kafka / event streaming", "description": "Built or operated Kafka or similar event streaming in production", "weight": 9, "must_have": true},
+  {"name": "Python or Go backend services", "description": "Years building backend services in Python or Go", "weight": 8, "must_have": true},
+  {"name": "PostgreSQL", "description": "PostgreSQL schema design and query tuning", "weight": 6, "must_have": true},
+  {"name": "AWS or GCP operations", "description": "Deploying and operating services on AWS or GCP", "weight": 6, "must_have": true},
+  {"name": "Kubernetes and Terraform", "description": "Kubernetes and infrastructure as code", "weight": 3, "must_have": false},
+  {"name": "Observability and on-call", "description": "Metrics, tracing, dashboards, on-call experience", "weight": 3, "must_have": false},
+  {"name": "Open-source contributions", "description": "Public open-source contributions", "weight": 2, "must_have": false},
+  {"name": "Payments or fintech domain", "description": "Experience in payments, banking or fintech", "weight": 2, "must_have": false}
+]

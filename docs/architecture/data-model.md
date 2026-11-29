@@ -70,8 +70,10 @@ erDiagram
 | `llm_usage` | Tokens per call, per node, per candidate: powers the cost panel. |
 | `audit_log` | Who (agent or user) did what, when. |
 
-LangGraph's checkpoint tables are created by `AsyncPostgresSaver.setup()` in the same database (Day 2).
+LangGraph's checkpoint tables are created by `AsyncPostgresSaver.setup()` in the same database .
 
 ## Changing the embedding size
 
 `EMBEDDING_DIM` is baked into the `chunks.embedding` column type. Changing it requires a new migration and re-embedding all chunks.
+
+`github_profiles` caches public GitHub lookups (found flag, summary JSON, fetched time) so reruns and retries do not spend rate limit. Entries older than 24 hours are refreshed.

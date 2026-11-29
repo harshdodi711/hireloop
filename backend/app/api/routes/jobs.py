@@ -11,6 +11,7 @@ from app.api.schemas import (
     JobCreate,
     JobOut,
     JobSummary,
+    UsageOut,
 )
 from app.core.db import get_session
 from app.services import insight
@@ -32,6 +33,7 @@ async def create_job(body: JobCreate, session: AsyncSession = Depends(get_sessio
 async def list_jobs(session: AsyncSession = Depends(get_session)) -> list[JobSummary]:
     jobs = await svc.list_jobs(session)
     counts = await insight.job_counts(session, [j.id for j in jobs])
+    waiting = await insight.waiting_on(session, [j.id for j in jobs])
     return [
         JobSummary.model_validate(
             {
@@ -39,6 +41,7 @@ async def list_jobs(session: AsyncSession = Depends(get_session)) -> list[JobSum
                 "candidates_total": counts[j.id]["total"],
                 "candidates_scored": counts[j.id]["scored"],
                 "candidates_needs_review": counts[j.id]["needs_review"],
+                "waiting_on": waiting.get(j.id),
             }
         )
         for j in jobs
@@ -88,3 +91,9 @@ async def candidate_detail(
     return CandidateDetail.model_validate(
         await insight.candidate_detail(session, job_id, candidate_id)
     )
+
+
+@router.get("/{job_id}/usage", response_model=UsageOut)
+async def usage(job_id: uuid.UUID, session: AsyncSession = Depends(get_session)) -> UsageOut:
+    """Tokens and estimated cost by agent step and by candidate."""
+    return UsageOut.model_validate(await insight.usage_summary(session, job_id))

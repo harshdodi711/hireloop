@@ -26,11 +26,11 @@ function describe(item: ActivityItem, label: (id: string) => string): Line {
 
   switch (item.action) {
     case "rubric_drafted":
-      return { text: `Drafted a rubric with ${num(d.criteria)} criteria`, tone: "ai" };
+      return { text: `Drafted ${num(d.criteria)} criteria from the job description`, tone: "ai" };
     case "rubric_approved":
-      return { text: "You approved the rubric", tone: "human" };
+      return { text: "You approved the criteria", tone: "human" };
     case "rubric_rejected":
-      return { text: "You rejected the rubric and asked for a redraft", tone: "human" };
+      return { text: "You rejected the criteria and asked for a redraft", tone: "human" };
     case "screened": {
       const tries = num(d.critic_attempts);
       const extras = [tries > 1 ? `critic sent it back ${tries - 1}×` : null, d.github ? "GitHub used" : null].filter(Boolean);
@@ -39,7 +39,7 @@ function describe(item: ActivityItem, label: (id: string) => string): Line {
     case "needs_review":
       return { text: `${who} needs review: ${String(d.reason ?? "scores could not be verified")}`, tone: "warn", candidateId };
     case "ranked":
-      return { text: `Ranked ${num(d.candidates)} candidates by weighted score`, tone: "ai" };
+      return { text: `Ranked ${num(d.candidates)} candidates by how well they match`, tone: "ai" };
     case "shortlist_decided":
       return { text: num(d.chosen) > 0 ? `You shortlisted ${num(d.chosen)}` : "You rejected the shortlist", tone: "human" };
     case "drafted":

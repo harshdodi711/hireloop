@@ -19,7 +19,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
 
 from app.agents.critic import evidence_issues, judge_support
-from app.agents.scoring import normalise_screening, rank_candidates
+from app.agents.scoring import (
+    Issue,
+    apply_critic_caps,
+    dropped_evidence,
+    normalise_screening,
+    rank_candidates,
+)
 from app.agents.state import PipelineState, RubricDraft, ScreeningResult
 from app.config import get_settings
 from app.core import llm
@@ -217,7 +223,8 @@ async def _screen_once(
         texts = {sid: src.text for sid, src in sources.items()}
 
         feedback = "none"
-        issues: list[str] = []
+        issues: list[Issue] = []
+        lowered = 0
         rows: list[dict[str, Any]] = []
         attempt = 0
         for attempt in range(1, settings.critic_max_retries + 2):
@@ -241,11 +248,20 @@ async def _screen_once(
             if not issues:
                 break
             log.info(
-                "critic_rejected", candidate_id=str(candidate_id), attempt=attempt, issues=issues
+                "critic_rejected",
+                candidate_id=str(candidate_id),
+                attempt=attempt,
+                issues=[str(i) for i in issues],
+                dropped=dropped_evidence(result, texts),
+                sources=len(texts),
             )
-            feedback = " | ".join(issues)
+            feedback = " | ".join(str(i) for i in issues)
         else:
-            raise CriticRejectedError("critic rejected the scores: " + "; ".join(issues))
+            # The screener never satisfied the critic. If nothing it cited can be verified the
+            # output is unusable; otherwise the critic's verdict wins and lowers the scores.
+            if not any(r["evidence"] for r in rows):
+                raise CriticRejectedError("no cited quote could be verified against the resume")
+            rows, lowered = apply_critic_caps(rows, issues)
 
         model_name = settings.model_fast
         version = load_prompt("screen")[2]
@@ -269,6 +285,8 @@ async def _screen_once(
             )
         )
         candidate.stage = m.CandidateStage.SCREENING
+        flags = [f for f in candidate.flags if f != "critic_adjusted"]
+        candidate.flags = [*flags, "critic_adjusted"] if lowered else flags
         s.add(
             _audit(
                 "agent:screen_candidate",
@@ -276,6 +294,7 @@ async def _screen_once(
                 f"candidate:{candidate_id}",
                 criteria=len(rows),
                 critic_attempts=attempt,
+                critic_lowered=lowered,
                 github=any(sid.startswith("github:") for sid in sources),
             )
         )

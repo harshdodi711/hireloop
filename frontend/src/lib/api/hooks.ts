@@ -24,9 +24,14 @@ export function jobKeys(id: string) {
     keys.ranking(id),
     keys.approvals(id),
     keys.jobs,
+    ["overview"],
+    ["usage", id],
     ["candidate", id],
   ];
 }
+
+export const useOverview = () =>
+  useQuery({ queryKey: ["overview"], queryFn: api.overview, refetchInterval: 5000 });
 
 export const useJobs = () =>
   useQuery({ queryKey: keys.jobs, queryFn: api.jobs.list, refetchInterval: 5000 });
@@ -39,6 +44,11 @@ export const useCandidates = (id: string) =>
 
 export const usePipeline = (id: string) =>
   useQuery({ queryKey: keys.pipeline(id), queryFn: () => api.pipeline.status(id) });
+
+export const useUsage = (id: string) =>
+  useQuery({ queryKey: ["usage", id], queryFn: () => api.jobs.usage(id), refetchInterval: 10000 });
+
+export const useLatestEval = () => useQuery({ queryKey: ["eval-latest"], queryFn: api.evals.latest });
 
 export const useApprovals = (id: string) =>
   useQuery({ queryKey: keys.approvals(id), queryFn: () => api.pipeline.approvals(id) });

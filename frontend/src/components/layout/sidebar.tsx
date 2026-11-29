@@ -1,17 +1,32 @@
 "use client";
 
-import { Briefcase, Plus } from "lucide-react";
+import { BarChart3, Briefcase, Inbox, LayoutDashboard, Plus, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useOverview } from "@/lib/api/hooks";
 import { cn } from "@/lib/utils";
 
 import { Logo } from "./logo";
 
-const NAV = [{ href: "/", label: "Jobs", icon: Briefcase, match: (p: string) => p === "/" || p.startsWith("/jobs") }];
+interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  match: (path: string) => boolean;
+  badge?: boolean;
+}
+
+const NAV: NavItem[] = [
+  { href: "/", label: "Dashboard", icon: LayoutDashboard, match: (p) => p === "/" },
+  { href: "/jobs", label: "Jobs", icon: Briefcase, match: (p) => p.startsWith("/jobs") },
+  { href: "/approvals", label: "Approvals", icon: Inbox, match: (p) => p.startsWith("/approvals"), badge: true },
+  { href: "/analytics", label: "Analytics", icon: BarChart3, match: (p) => p.startsWith("/analytics") },
+];
 
 export function Sidebar() {
   const pathname = usePathname();
+  const waiting = useOverview().data?.waiting_on_you.length ?? 0;
   return (
     <aside className="hidden w-56 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
       <div className="flex h-14 items-center px-4">
@@ -20,7 +35,7 @@ export function Sidebar() {
         </Link>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 px-2 py-2" aria-label="Main">
-        {NAV.map(({ href, label, icon: Icon, match }) => {
+        {NAV.map(({ href, label, icon: Icon, match, badge }) => {
           const active = match(pathname);
           return (
             <Link
@@ -35,7 +50,15 @@ export function Sidebar() {
               )}
             >
               <Icon className="size-4" aria-hidden />
-              {label}
+              <span className="flex-1">{label}</span>
+              {badge && waiting > 0 && (
+                <span
+                  className="num flex h-5 min-w-5 items-center justify-center rounded-full bg-warning px-1.5 text-2xs font-semibold text-background"
+                  aria-label={`${waiting} waiting on you`}
+                >
+                  {waiting}
+                </span>
+              )}
             </Link>
           );
         })}

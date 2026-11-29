@@ -2,18 +2,66 @@
 
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from app.agents.state import MUST_HAVE_MIN_SCORE, ScreeningResult
 
+_WORD = re.compile(r"[a-z0-9]+")
+_UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+MIN_QUOTE_WORDS = 2  # a single word ("Kafka") is a mention, not a quotable piece of evidence
 
-def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip().lower()
+FIX_HINT = "Lower the score to what the quote shows, or cite stronger evidence."
+NO_QUOTE_HINT = "Cite a verbatim quote or lower the score."
+
+
+def _words(text: str) -> list[str]:
+    return _WORD.findall(text.lower())
 
 
 def quote_in_chunk(quote: str, chunk_text: str) -> bool:
-    q = _norm(quote)
-    return bool(q) and q in _norm(chunk_text)
+    """True if the quote's words appear in order, contiguously, in the chunk.
+
+    Case, spacing and punctuation are ignored ("...with Terraform." matches "...with Terraform;"),
+    because models routinely change a trailing full stop. The words themselves must all be there:
+    this is still a check that the quote is real, not a fuzzy match.
+    """
+    q = _words(quote)
+    if len(q) < MIN_QUOTE_WORDS:
+        return False
+    c = _words(chunk_text)
+    n = len(q)
+    return any(c[i : i + n] == q for i in range(len(c) - n + 1))
+
+
+def clean_chunk_id(raw: str) -> str:
+    """Models sometimes copy the brackets from `[chunk-id]` in the prompt. Keep only the id."""
+    found = _UUID.search(raw)
+    if found:
+        return found.group(0).lower()
+    return raw.strip().strip("[]()\"' ").lower()
+
+
+def _resolve_chunk(chunk_id: str, quote: str, chunks: Mapping[str, str]) -> str | None:
+    """The chunk the quote really comes from. A quote cited against the wrong chunk is
+    re-attributed to the one that contains it; a quote found nowhere is dropped."""
+    cid = clean_chunk_id(chunk_id)
+    if cid in chunks and quote_in_chunk(quote, chunks[cid]):
+        return cid
+    return next((other for other, text in chunks.items() if quote_in_chunk(quote, text)), None)
+
+
+@dataclass(frozen=True)
+class Issue:
+    """One thing the critic found wrong with one score."""
+
+    criterion: str
+    reason: str
+    missing_evidence: bool = False
+
+    def __str__(self) -> str:
+        hint = NO_QUOTE_HINT if self.missing_evidence else FIX_HINT
+        return f"{self.criterion}: {self.reason} {hint}"
 
 
 def normalise_screening(
@@ -23,8 +71,9 @@ def normalise_screening(
 ) -> list[dict[str, Any]]:
     """One row per rubric criterion, in rubric order.
 
-    Evidence is kept only if it points at a retrieved chunk and its quote really appears in
-    that chunk. Criteria the model skipped score 0 so a candidate is never ranked on a gap.
+    Evidence is kept only if its quote really appears in a retrieved source (see
+    `quote_in_chunk`), attributed to the source that contains it. Criteria the model skipped
+    score 0 so a candidate is never ranked on a gap.
     """
     by_name = {s.criterion.strip().lower(): s for s in result.scores}
     rows: list[dict[str, Any]] = []
@@ -40,11 +89,14 @@ def normalise_screening(
                 }
             )
             continue
-        evidence = [
-            {"chunk_id": e.chunk_id, "quote": e.quote.strip()}
-            for e in scored.evidence
-            if e.chunk_id in chunks and quote_in_chunk(e.quote, chunks[e.chunk_id])
-        ]
+        evidence: list[dict[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        for e in scored.evidence:
+            cid = _resolve_chunk(e.chunk_id, e.quote, chunks)
+            key = (cid or "", " ".join(_words(e.quote)))
+            if cid is not None and key not in seen:
+                seen.add(key)
+                evidence.append({"chunk_id": cid, "quote": e.quote.strip()})
         rows.append(
             {
                 "criterion": c["name"],
@@ -54,6 +106,62 @@ def normalise_screening(
             }
         )
     return rows
+
+
+def dropped_evidence(
+    result: ScreeningResult, chunks: Mapping[str, str], limit: int = 3
+) -> list[dict[str, Any]]:
+    """Cited evidence that could not be verified, and why. Used only for logging, so a
+    rejected screening can be diagnosed from the log alone."""
+    out: list[dict[str, Any]] = []
+    for scored in result.scores:
+        for e in scored.evidence:
+            if _resolve_chunk(e.chunk_id, e.quote, chunks) is not None:
+                continue
+            if len(_words(e.quote)) < MIN_QUOTE_WORDS:
+                reason = "quote too short"
+            elif clean_chunk_id(e.chunk_id) not in chunks:
+                reason = "unknown chunk id and quote found in no source"
+            else:
+                reason = "quote not found in any source"
+            out.append(
+                {
+                    "criterion": scored.criterion,
+                    "reason": reason,
+                    "chunk_id": e.chunk_id,
+                    "quote": e.quote[:80],
+                }
+            )
+            if len(out) >= limit:
+                return out
+    return out
+
+
+def apply_critic_caps(
+    rows: Sequence[dict[str, Any]], issues: Sequence[Issue]
+) -> tuple[list[dict[str, Any]], int]:
+    """The critic has the last word, and it only ever lowers a score.
+
+    A flagged score with no verified quote becomes 0; one whose quote does not justify it is
+    capped at 1 (a bare mention). The change is written into the rationale so a recruiter can
+    see it. Returns the new rows and how many scores were lowered.
+    """
+    by_name = {i.criterion.strip().lower(): i for i in issues}
+    out: list[dict[str, Any]] = []
+    lowered = 0
+    for r in rows:
+        issue = by_name.get(str(r["criterion"]).strip().lower())
+        if issue is None or r["score"] <= 0:
+            out.append(r)
+            continue
+        cap = 0.0 if not r["evidence"] else min(float(r["score"]), 1.0)
+        if cap >= r["score"]:
+            out.append(r)
+            continue
+        lowered += 1
+        note = f"Lowered from {r['score']:g} to {cap:g} by the critic: {issue.reason}"
+        out.append({**r, "score": cap, "rationale": f"{r['rationale']} [{note}]"})
+    return out, lowered
 
 
 def weighted_score(

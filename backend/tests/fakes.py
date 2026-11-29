@@ -22,7 +22,7 @@ CRITERIA = [
     CriterionSpec(name="Kafka", description="event streaming Kafka", weight=8, must_have=True),
     CriterionSpec(name="Python", description="Python backend services", weight=2, must_have=False),
 ]
-CHUNK_RE = re.compile(r"\[([0-9a-f-]{36})\] \([^)]*\)\n(.{20})")
+CHUNK_RE = re.compile(r"\[([0-9a-f-]{36})\] \([^)]*\)\n([^\n]+)")
 
 
 class FakeLLM:
@@ -52,9 +52,11 @@ class FakeLLM:
                 raise RuntimeError("model unavailable")
             self.screen_feedback.setdefault(cid, []).append(kw["feedback"])
             text: str = kw["resume_chunks"]
-            first = CHUNK_RE.search(text)
-            assert first, "prompt must carry chunk ids"
-            quote = "an invented achievement" if cid in self.fabricate else first.group(2)
+            # Quote a real sentence (at least 3 words) from the first chunk that has one.
+            first = next((m for m in CHUNK_RE.finditer(text) if len(m.group(2).split()) >= 3), None)
+            assert first, "prompt must carry a chunk with a quotable line"
+            whole_words = " ".join(first.group(2).split()[:5])  # a real model quotes whole words
+            quote = "an invented achievement" if cid in self.fabricate else whole_words
             cited = EvidenceItem(chunk_id=first.group(1), quote=quote)
             kafka = min(5.0, float(text.lower().count("kafka")))
             return ScreeningResult(

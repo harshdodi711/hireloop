@@ -70,7 +70,7 @@ export function Workflow({
   return (
     <div className="grid gap-8 lg:grid-cols-5">
       <section className="lg:col-span-3" aria-label="Pipeline steps">
-        <SectionTitle>Pipeline</SectionTitle>
+        <SectionTitle>What the AI did, step by step</SectionTitle>
         <ol className="relative">
           {steps.map((step, i) => (
             <li key={step.id} className="relative flex gap-3 pb-5 last:pb-0">
@@ -131,7 +131,7 @@ export function Workflow({
       </section>
 
       <section className="lg:col-span-2" aria-label="Activity">
-        <SectionTitle>Activity</SectionTitle>
+        <SectionTitle>Activity log</SectionTitle>
         <ActivityFeed items={snapshot?.activity ?? []} onOpen={onOpen} />
       </section>
     </div>

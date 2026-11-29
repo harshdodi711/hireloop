@@ -73,3 +73,25 @@ async def test_job_counts(session, graph, fake) -> None:
     await flow.to_shortlist()
     session.expire_all()
     assert (await insight.job_counts(session, [flow.job_id]))[flow.job_id]["scored"] == 3
+
+
+async def test_overview_and_waiting_on(session, graph, fake) -> None:
+    flow = await Flow(session, graph).setup()
+
+    session.expire_all()
+    empty = await insight.overview(session)
+    assert empty["totals"]["jobs"] == 1 and empty["totals"]["candidates"] == 3
+    assert empty["waiting_on_you"] == [] and empty["cost"]["total_usd"] == 0
+
+    await flow.start()
+    session.expire_all()
+    waiting = await insight.waiting_on(session, [flow.job_id])
+    assert waiting == {flow.job_id: m.ApprovalKind.RUBRIC}
+
+    await flow.decide(approved=True)  # rubric approved, screening done, shortlist now waits
+    session.expire_all()
+    data = await insight.overview(session)
+    assert data["totals"]["active_jobs"] == 1 and data["totals"]["scored"] == 3
+    assert data["stages"]["screening"] == 3 and data["stages"]["new"] == 0
+    item = data["waiting_on_you"][0]
+    assert item["kind"] == m.ApprovalKind.SHORTLIST and item["job_title"] == "Backend Engineer"

@@ -44,7 +44,7 @@ export function NewJobForm() {
   const problems = {
     title: title.trim().length < 2 ? "Give the job a title." : null,
     description:
-      description.trim().length < MIN_DESCRIPTION ? `Add at least ${MIN_DESCRIPTION} characters so the rubric has something to work from.` : null,
+      description.trim().length < MIN_DESCRIPTION ? `Add at least ${MIN_DESCRIPTION} characters so the AI has enough to draft criteria from.` : null,
     files: files.length === 0 ? "Add at least one resume (PDF)." : null,
   };
   const valid = !problems.title && !problems.description && !problems.files;
@@ -94,7 +94,7 @@ export function NewJobForm() {
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={9}
-          placeholder="What the role does, what is required, what is nice to have. The rubric is drafted from this."
+          placeholder="What the role does, what is required, what is nice to have. The AI drafts the criteria it scores candidates on from this."
           disabled={busy}
           aria-invalid={touched && !!problems.description}
         />
@@ -152,7 +152,7 @@ export function NewJobForm() {
           {busy && <Loader2 className="animate-spin" data-icon="inline-start" />}
           {phase === "creating" ? "Creating job…" : phase === "uploading" ? `Uploading ${files.length} resumes…` : "Create job"}
         </Button>
-        <p className="text-xs text-muted-foreground">Nothing is screened until you start the pipeline.</p>
+        <p className="text-xs text-muted-foreground">Nothing is scored until you press Start screening on the next page.</p>
       </div>
     </form>
   );

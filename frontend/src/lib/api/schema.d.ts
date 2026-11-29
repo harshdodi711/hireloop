@@ -110,6 +110,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage
+         * @description Tokens and estimated cost by agent step and by candidate.
+         */
+        get: operations["usage_jobs__job_id__usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{job_id}/pipeline/start": {
         parameters: {
             query?: never;
@@ -244,6 +264,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/evals/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest Eval
+         * @description The most recent `hireloop eval` report, or null if none has been run.
+         */
+        get: operations["latest_eval_evals_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overview
+         * @description Cross-job numbers for the dashboard: totals, stages, what is waiting on you, cost.
+         */
+        get: operations["overview_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -345,6 +405,22 @@ export interface components {
          * @enum {string}
          */
         CandidateStage: "new" | "screening" | "shortlisted" | "interview" | "rejected" | "needs_review";
+        /** CandidateUsage */
+        CandidateUsage: {
+            /** Calls */
+            calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+        };
         /** ChunkOut */
         ChunkOut: {
             /**
@@ -401,6 +477,30 @@ export interface components {
             candidate_ids?: string[] | null;
             /** Outreach */
             outreach?: components["schemas"]["OutreachDecision"][] | null;
+        };
+        /** EvalReport */
+        EvalReport: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Models */
+            models: {
+                [key: string]: string;
+            };
+            /** Embeddings */
+            embeddings: string;
+            /** Dataset */
+            dataset: {
+                [key: string]: number;
+            };
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Metrics */
+            metrics: components["schemas"]["Metric"][];
+            /** Notes */
+            notes: string[];
         };
         /** EvaluationOut */
         EvaluationOut: {
@@ -467,6 +567,27 @@ export interface components {
             /** Why */
             why: string;
         };
+        /** JobCost */
+        JobCost: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Calls */
+            calls: number;
+            /** Tokens */
+            tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+        };
         /** JobCreate */
         JobCreate: {
             /** Title */
@@ -520,6 +641,29 @@ export interface components {
             candidates_scored: number;
             /** Candidates Needs Review */
             candidates_needs_review: number;
+            waiting_on?: components["schemas"]["ApprovalKind"] | null;
+        };
+        /** Metric */
+        Metric: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Value */
+            value: number | null;
+            /** Display */
+            display: string;
+            /** Target */
+            target: string;
+            /** Passed */
+            passed: boolean | null;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
         };
         /** NeedsReview */
         NeedsReview: {
@@ -530,6 +674,19 @@ export interface components {
             candidate_id: string;
             /** Display Name */
             display_name: string;
+        };
+        /** NodeUsage */
+        NodeUsage: {
+            /** Calls */
+            calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Node */
+            node: string;
         };
         /** OutreachDecision */
         OutreachDecision: {
@@ -550,6 +707,41 @@ export interface components {
              * @description Edited email body
              */
             body?: string | null;
+        };
+        /** OverviewCost */
+        OverviewCost: {
+            /** Total Usd */
+            total_usd: number;
+            /** Per Scored Candidate Usd */
+            per_scored_candidate_usd: number | null;
+            /** By Job */
+            by_job: components["schemas"]["JobCost"][];
+            /** Unpriced Models */
+            unpriced_models: string[];
+        };
+        /** OverviewOut */
+        OverviewOut: {
+            totals: components["schemas"]["OverviewTotals"];
+            /** Stages */
+            stages: {
+                [key: string]: number;
+            };
+            /** Waiting On You */
+            waiting_on_you: components["schemas"]["WaitingItem"][];
+            cost: components["schemas"]["OverviewCost"];
+        };
+        /** OverviewTotals */
+        OverviewTotals: {
+            /** Jobs */
+            jobs: number;
+            /** Active Jobs */
+            active_jobs: number;
+            /** Candidates */
+            candidates: number;
+            /** Scored */
+            scored: number;
+            /** Needs Review */
+            needs_review: number;
         };
         /** PipelineStatus */
         PipelineStatus: {
@@ -638,6 +830,31 @@ export interface components {
             /** Keyword Rank */
             keyword_rank: number | null;
         };
+        /** UsageBucket */
+        UsageBucket: {
+            /** Calls */
+            calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+        };
+        /** UsageOut */
+        UsageOut: {
+            total: components["schemas"]["UsageBucket"];
+            /** By Node */
+            by_node: components["schemas"]["NodeUsage"][];
+            /** By Candidate */
+            by_candidate: components["schemas"]["CandidateUsage"][];
+            /** Avg Cost Per Candidate */
+            avg_cost_per_candidate: number | null;
+            /** Unpriced Models */
+            unpriced_models: string[];
+            /** Langfuse Enabled */
+            langfuse_enabled: boolean;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -650,6 +867,27 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WaitingItem */
+        WaitingItem: {
+            /**
+             * Approval Id
+             * Format: uuid
+             */
+            approval_id: string;
+            kind: components["schemas"]["ApprovalKind"];
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
     };
     responses: never;
@@ -851,6 +1089,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usage_jobs__job_id__usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOut"];
                 };
             };
             /** @description Validation Error */
@@ -1084,6 +1353,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    latest_eval_evals_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvalReport"] | null;
+                };
+            };
+        };
+    };
+    overview_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewOut"];
                 };
             };
         };

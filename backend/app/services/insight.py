@@ -7,8 +7,10 @@ from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.core import models as m
 from app.core.errors import NotFoundError
+from app.core.pricing import cost_usd
 from app.services import jobs as jobs_svc
 from app.services import pipeline as pipeline_svc
 
@@ -209,4 +211,177 @@ async def snapshot(
             }
             for a in audit[:ACTIVITY_LIMIT]
         ],
+    }
+
+
+async def usage_summary(session: AsyncSession, job_id: uuid.UUID) -> dict[str, Any]:
+    """Tokens and estimated cost for a job, by agent step and by candidate.
+
+    Cost is computed from token counts and list prices (`core/pricing.py`). A model without a
+    known price contributes tokens but no cost, and is listed in `unpriced_models`.
+    """
+    await jobs_svc.get_job(session, job_id)
+    rows = await session.execute(
+        select(
+            m.LlmUsage.node,
+            m.LlmUsage.model,
+            m.LlmUsage.candidate_id,
+            func.count(),
+            func.coalesce(func.sum(m.LlmUsage.input_tokens), 0),
+            func.coalesce(func.sum(m.LlmUsage.output_tokens), 0),
+        )
+        .where(m.LlmUsage.job_id == job_id)
+        .group_by(m.LlmUsage.node, m.LlmUsage.model, m.LlmUsage.candidate_id)
+    )
+
+    by_node: dict[str, dict[str, Any]] = {}
+    by_candidate: dict[uuid.UUID, dict[str, Any]] = {}
+    unpriced: set[str] = set()
+    total = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
+
+    for node, model, candidate_id, calls, tokens_in, tokens_out in rows.all():
+        cost = cost_usd(model, int(tokens_in), int(tokens_out))
+        if cost is None:
+            unpriced.add(model)
+        buckets = [
+            by_node.setdefault(
+                node,
+                {"node": node, "calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0},
+            )
+        ]
+        if candidate_id is not None:
+            buckets.append(
+                by_candidate.setdefault(
+                    candidate_id,
+                    {
+                        "candidate_id": candidate_id,
+                        "calls": 0,
+                        "input_tokens": 0,
+                        "output_tokens": 0,
+                        "cost_usd": 0.0,
+                    },
+                )
+            )
+        for bucket in [*buckets, total]:
+            bucket["calls"] += calls
+            bucket["input_tokens"] += int(tokens_in)
+            bucket["output_tokens"] += int(tokens_out)
+            bucket["cost_usd"] += cost or 0.0
+
+    per_candidate_cost = [c["cost_usd"] for c in by_candidate.values()]
+    return {
+        "total": total,
+        "by_node": sorted(by_node.values(), key=lambda b: b["cost_usd"], reverse=True),
+        "by_candidate": sorted(by_candidate.values(), key=lambda b: b["cost_usd"], reverse=True),
+        "avg_cost_per_candidate": (sum(per_candidate_cost) / len(per_candidate_cost))
+        if per_candidate_cost
+        else None,
+        "unpriced_models": sorted(unpriced),
+        "langfuse_enabled": get_settings().langfuse_enabled,
+    }
+
+
+async def waiting_on(
+    session: AsyncSession, job_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, m.ApprovalKind]:
+    """The approval each job is waiting on, if any (the oldest open one)."""
+    if not job_ids:
+        return {}
+    rows = await session.execute(
+        select(m.Approval.job_id, m.Approval.kind)
+        .where(m.Approval.job_id.in_(job_ids), m.Approval.status == m.ApprovalStatus.PENDING)
+        .order_by(m.Approval.created_at.desc())
+    )
+    out: dict[uuid.UUID, m.ApprovalKind] = {}
+    for job_id, kind in rows.all():
+        out[job_id] = kind  # later rows are older, so the oldest open approval wins
+    return out
+
+
+async def overview(session: AsyncSession) -> dict[str, Any]:
+    """Everything the dashboard and analytics pages need, across all jobs."""
+    jobs = await jobs_svc.list_jobs(session)
+    ids = [j.id for j in jobs]
+    title = {j.id: j.title for j in jobs}
+    created = {j.id: j.created_at for j in jobs}
+    counts = await job_counts(session, ids)
+
+    stage_rows = await session.execute(
+        select(m.Candidate.stage, func.count()).group_by(m.Candidate.stage)
+    )
+    stages = {s.value: 0 for s in m.CandidateStage}
+    for stage, n in stage_rows.all():
+        stages[stage.value] = n
+
+    pending = await session.execute(
+        select(m.Approval)
+        .where(m.Approval.status == m.ApprovalStatus.PENDING)
+        .order_by(m.Approval.created_at)
+    )
+    waiting = [
+        {
+            "approval_id": a.id,
+            "kind": a.kind,
+            "job_id": a.job_id,
+            "job_title": title.get(a.job_id, "Deleted job"),
+            "created_at": a.created_at,
+        }
+        for a in pending.scalars().all()
+        if a.job_id in title
+    ]
+
+    usage = await session.execute(
+        select(
+            m.LlmUsage.job_id,
+            m.LlmUsage.model,
+            func.count(),
+            func.coalesce(func.sum(m.LlmUsage.input_tokens), 0),
+            func.coalesce(func.sum(m.LlmUsage.output_tokens), 0),
+        )
+        .where(m.LlmUsage.job_id.in_(ids))
+        .group_by(m.LlmUsage.job_id, m.LlmUsage.model)
+    )
+    by_job: dict[uuid.UUID, dict[str, Any]] = {}
+    unpriced: set[str] = set()
+    for job_id, model, calls, tin, tout in usage.all():
+        if job_id is None:
+            continue
+        cost = cost_usd(model, int(tin), int(tout))
+        if cost is None:
+            unpriced.add(model)
+        row = by_job.setdefault(
+            job_id,
+            {
+                "job_id": job_id,
+                "job_title": title[job_id],
+                "created_at": created[job_id],
+                "calls": 0,
+                "tokens": 0,
+                "cost_usd": 0.0,
+            },
+        )
+        row["calls"] += calls
+        row["tokens"] += int(tin) + int(tout)
+        row["cost_usd"] += cost or 0.0
+
+    scored = sum(c["scored"] for c in counts.values())
+    total_cost = sum(r["cost_usd"] for r in by_job.values())
+    return {
+        "totals": {
+            "jobs": len(jobs),
+            "active_jobs": sum(
+                1 for j in jobs if j.status in (m.JobStatus.RUNNING, m.JobStatus.WAITING_APPROVAL)
+            ),
+            "candidates": sum(c["total"] for c in counts.values()),
+            "scored": scored,
+            "needs_review": sum(c["needs_review"] for c in counts.values()),
+        },
+        "stages": stages,
+        "waiting_on_you": waiting,
+        "cost": {
+            "total_usd": total_cost,
+            "per_scored_candidate_usd": (total_cost / scored) if scored else None,
+            "by_job": sorted(by_job.values(), key=lambda r: r["cost_usd"], reverse=True),
+            "unpriced_models": sorted(unpriced),
+        },
     }

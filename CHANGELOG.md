@@ -27,4 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Live updates: `GET /jobs/{id}/events` (server-sent events) drives the board, workflow and activity feed.
 - `GET /jobs/{id}/candidates/{id}` (scores, redacted resume chunks, GitHub profile, interview questions); job list now includes progress counts; `GET /ranking` is empty (not an error) before the rubric is approved.
 - Fixed: candidate order was unstable when resumes were uploaded together, which made blind labels shift between refreshes.
+- UI redesign for clarity: step bar and plain-words "next step" box on every job; Dashboard, Jobs, Approvals and Analytics pages; split Candidates view (ranked list + evidence); plain-language labels with hints; candidate names visible by default (switch is now "Hide names"); match shown as Strong/Good/Partial/Weak.
+- `GET /overview` (dashboard and analytics data) and `waiting_on` on each job in `GET /jobs`.
+- Critic: quote matching ignores punctuation, accepts `[bracketed]` ids and re-attributes a quote cited against the wrong chunk; when the screener never satisfies the critic, the critic lowers the disputed score (flag `critic_adjusted`) instead of discarding the candidate.
 - Candidates that fail screening three times move to `needs_review`; the job continues.

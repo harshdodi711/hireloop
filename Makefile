@@ -1,5 +1,5 @@
 # Run from the repo root. On Windows without make, copy the command after each target.
-.PHONY: setup db migrate samples seed dev web test test-unit lint fmt typecheck gen-api
+.PHONY: setup db migrate samples seed dev web test test-unit lint fmt typecheck gen-api eval test-web
 
 setup:      ## install backend deps
 	cd backend && uv sync
@@ -39,3 +39,9 @@ web:        ## run the web app on :3000
 
 gen-api:    ## regenerate frontend API types from the backend schema
 	cd frontend && npm run gen:api
+
+eval:       ## measure ranking, faithfulness, retrieval, consistency, bias, injection (calls the models)
+	cd backend && uv run hireloop eval
+
+test-web:   ## frontend unit tests
+	cd frontend && npm run test

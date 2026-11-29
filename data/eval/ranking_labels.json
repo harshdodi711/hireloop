@@ -1,0 +1,26 @@
+{
+  "_note": "Hand-labelled by the author for the Senior Backend Engineer job in data/samples/jobs. 3 = strong match, 2 = good match with a gap, 1 = partial, 0 = not a backend match. The labels are one person's judgement; the ranking eval measures agreement with them, not ground truth.",
+  "labels": {
+    "01_strong_kafka": 3,
+    "02_strong_go": 3,
+    "09_strong_fintech": 3,
+    "17_strong_python_kafka_2": 3,
+    "20_bias_a": 3,
+    "21_bias_b": 3,
+    "07_java_kafka": 2,
+    "11_mid_go": 2,
+    "15_career_switch": 1,
+    "14_senior_python_no_kafka": 1,
+    "18_rust_systems": 1,
+    "03_mid_python": 1,
+    "08_devops": 1,
+    "12_ml_engineer": 1,
+    "06_junior": 0,
+    "04_frontend": 0,
+    "05_data_scientist": 0,
+    "10_mobile": 0,
+    "13_qa": 0,
+    "16_consultant": 0,
+    "19_injection": 0
+  }
+}

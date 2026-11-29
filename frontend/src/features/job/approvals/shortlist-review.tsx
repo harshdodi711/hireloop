@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AiLabel } from "@/components/hl/actor-labels";
 import { ConfirmDialog } from "@/components/hl/confirm-dialog";
 import { ScoreBar } from "@/components/hl/score-bar";
-import { Chip } from "@/components/hl/status-badge";
+import { Chip, MatchChip } from "@/components/hl/status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -43,8 +43,8 @@ export function ShortlistReview({
           Shortlist <AiLabel>AI suggestion</AiLabel>
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          Ranked by weighted score. The AI suggests only people who meet every must-have. You decide who goes forward;
-          you can add anyone, but those with a gap are flagged.
+          Candidates are ranked by how well they match. The AI suggests only people who meet every required criterion.
+          You make the final call: tick anyone you want to interview, though those missing a required criterion are flagged.
         </p>
       </header>
 
@@ -54,8 +54,8 @@ export function ShortlistReview({
             <TableHead className="w-10" />
             <TableHead className="w-12">Rank</TableHead>
             <TableHead>Candidate</TableHead>
-            <TableHead className="w-48">Score</TableHead>
-            <TableHead>Missing must-haves</TableHead>
+            <TableHead className="w-56">Match</TableHead>
+            <TableHead>Missing required criteria</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -86,7 +86,10 @@ export function ShortlistReview({
                   </span>
                 </TableCell>
                 <TableCell>
-                  <ScoreBar value={c.score} />
+                  <div className="flex items-center gap-3">
+                    <ScoreBar value={c.score} className="w-24" />
+                    <MatchChip score={c.score} />
+                  </div>
                 </TableCell>
                 <TableCell>
                   {c.must_have_gaps.length === 0 ? (

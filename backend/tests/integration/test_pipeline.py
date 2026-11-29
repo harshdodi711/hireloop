@@ -139,6 +139,27 @@ async def test_critic_rejection_triggers_a_rescreen_with_feedback(session, graph
     assert "the quote is about something else" in attempts[1]  # the critic's reason was passed on
 
 
+async def test_a_score_the_critic_keeps_disputing_is_lowered_not_discarded(
+    session, graph, fake
+) -> None:
+    flow = await Flow(session, graph).setup()
+    for person in await flow.candidates():
+        fake.critic_rejections[str(person.id)] = 99  # the critic never stops objecting to Kafka
+
+    status = await flow.to_shortlist()
+
+    # Nobody is thrown away: the critic has the last word, and it only lowers.
+    assert status["candidates_scored"] == 3 and status["candidates_needs_review"] == 0
+    ranking = await flow.ranking()
+    kafka = [e for r in ranking["ranking"] for e in r["evaluations"] if e["criterion"] == "Kafka"]
+    assert all(e["score"] <= 1 for e in kafka)
+    assert any(
+        "Lowered from" in e["rationale"] and "by the critic" in e["rationale"] for e in kafka
+    )
+    flagged = [p for p in await flow.candidates() if p.flags]
+    assert flagged and all("critic_adjusted" in p.flags for p in flagged)
+
+
 async def test_invented_quotes_are_rejected_until_needs_review(session, graph, fake) -> None:
     flow = await Flow(session, graph).setup()
     target = (await flow.candidates())[0]

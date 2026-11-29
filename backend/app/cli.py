@@ -1,5 +1,6 @@
 """Developer commands: `uv run hireloop --help`."""
 
+import sys
 from pathlib import Path
 
 import typer
@@ -69,6 +70,48 @@ def search(
             )
 
     run_async(_run())
+
+
+@app.command("eval")
+def run_evals(
+    only: str = typer.Option(None, help="Comma-separated checks to run (default: all)"),
+    no_save: bool = typer.Option(
+        False, "--no-save", help="Print only; do not write data/eval/latest.json"
+    ),
+    strict: bool = typer.Option(False, help="Exit with an error if any check misses its target"),
+) -> None:
+    """Measure ranking, faithfulness, retrieval, consistency, bias and injection resistance.
+
+    Calls the real models (a few cents). Results are written to data/eval/latest.json.
+    """
+    from app.evals.suite import CHECKS, run_eval
+
+    # Targets contain symbols such as "≥"; Windows consoles default to a narrower encoding.
+    for stream in (sys.stdout, sys.stderr):
+        getattr(stream, "reconfigure", lambda **_: None)(encoding="utf-8", errors="replace")
+
+    checks = [c.strip() for c in only.split(",")] if only else None
+    typer.echo(f"Running: {', '.join(checks or CHECKS)}  (this calls the models)\n")
+    try:
+        report = run_async(run_eval(checks, save=not no_save))
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+
+    for metric in report.metrics:
+        mark = {True: "PASS", False: "FAIL", None: "n/a "}[metric.passed]
+        typer.echo(f"[{mark}] {metric.name:<38} {metric.display:>12}   target {metric.target}")
+        if metric.detail:
+            typer.echo(f"         {metric.detail}")
+    cost = (
+        f"${report.cost_usd:.3f}"
+        if report.cost_usd is not None
+        else "unknown (model price not listed)"
+    )
+    typer.echo(f"\nmodels: {report.models}   embeddings: {report.embeddings}   cost: {cost}")
+    if not no_save:
+        typer.echo("saved to data/eval/latest.json")
+    if strict and any(metric.passed is False for metric in report.metrics):
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":

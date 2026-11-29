@@ -30,11 +30,12 @@ export function RubricEditor({ jobId, pending }: { jobId: string; pending: Rubri
       <header className="flex items-start justify-between gap-4 border-b border-dashed border-ai-border px-4 py-3">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold">
-            Rubric <AiLabel />
+            Criteria <AiLabel />
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Drafted from the job description. Candidates are scored against exactly this, so edit anything that is wrong.
-            Weight decides how much a criterion counts; a must-have caps anyone who scores below 2 on it.
+            What every candidate will be scored on, drafted from your job description. Edit anything that is wrong.
+            <strong className="font-medium text-foreground">Importance</strong> (0 to 10) is how much a criterion counts.
+            <strong className="font-medium text-foreground"> Required</strong> means the job cannot do without it: a candidate who scores below 2 on a required criterion is ranked below everyone who meets them all.
           </p>
         </div>
       </header>
@@ -57,7 +58,7 @@ export function RubricEditor({ jobId, pending }: { jobId: string; pending: Rubri
               />
             </div>
             <label className="space-y-1.5 text-xs text-muted-foreground">
-              Weight
+              Importance
               <Input
                 type="number"
                 min={0}
@@ -69,8 +70,8 @@ export function RubricEditor({ jobId, pending }: { jobId: string; pending: Rubri
               />
             </label>
             <label className="flex items-center gap-2 pt-6 text-xs whitespace-nowrap">
-              <Switch checked={c.must_have} onCheckedChange={(v) => patch(i, { must_have: v })} aria-label={`${c.name} is a must-have`} />
-              Must-have
+              <Switch checked={c.must_have} onCheckedChange={(v) => patch(i, { must_have: v })} aria-label={`${c.name} is required`} />
+              Required
             </label>
             <Button
               variant="ghost"
@@ -108,7 +109,7 @@ export function RubricEditor({ jobId, pending }: { jobId: string; pending: Rubri
               })
             }
           >
-            {edited ? "Approve with my edits" : "Approve rubric"}
+            {edited ? "Approve with my edits" : "Approve criteria"}
           </Button>
         </div>
       </footer>
@@ -116,8 +117,8 @@ export function RubricEditor({ jobId, pending }: { jobId: string; pending: Rubri
       <ConfirmDialog
         open={rejecting}
         onOpenChange={setRejecting}
-        title="Reject this rubric?"
-        description="The AI drafts a new one. Tell it what was wrong so the next draft is better."
+        title="Reject these criteria?"
+        description="The AI drafts a new set. Tell it what was wrong so the next draft is better."
         confirmLabel="Reject and redraft"
         pending={decide.isPending}
         onConfirm={() =>

@@ -8,7 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.agents.runtime import open_graph
-from app.api.routes import health, jobs, pipeline, search
+from app.api.routes import evals, health, jobs, overview, pipeline, search
+from app.config import get_settings
 from app.core.db import get_engine
 from app.core.errors import ConflictError, HireLoopError, InvalidDocumentError, NotFoundError
 from app.core.logging import configure_logging, log
@@ -40,7 +41,7 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:3000"],
+        allow_origins=get_settings().cors_origin_list,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -52,7 +53,7 @@ def create_app() -> FastAPI:
             status_code=code, content={"error": type(exc).__name__, "detail": str(exc)}
         )
 
-    for module in (health, jobs, pipeline, search):
+    for module in (health, jobs, pipeline, search, evals, overview):
         app.include_router(module.router)
     return app
 

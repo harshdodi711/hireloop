@@ -7,7 +7,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { AiLabel } from "@/components/hl/actor-labels";
 import { EmptyState } from "@/components/hl/page";
 import { ScoreBar } from "@/components/hl/score-bar";
-import { Chip } from "@/components/hl/status-badge";
+import { Hint } from "@/components/hl/hint";
+import { Chip, MatchChip } from "@/components/hl/status-badge";
 import type { CandidateDetail, CandidateEvaluation } from "@/lib/api/client";
 import { formatScore, timeAgo } from "@/lib/format";
 import { segmentText, type Quote } from "@/lib/highlight";
@@ -47,9 +48,10 @@ function EvaluationRow({
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium">{evaluation.criterion}</span>
-            {evaluation.must_have && <Chip tone="warning">Must-have</Chip>}
+            {evaluation.must_have && <Chip tone="warning">Required</Chip>}
+            {evaluation.rationale.includes("by the critic") && <Chip tone="warning">Lowered by quote check</Chip>}
             {evaluation.weight !== null && (
-              <span className="num text-2xs text-muted-foreground">weight {evaluation.weight}</span>
+              <span className="num text-2xs text-muted-foreground">importance {evaluation.weight}</span>
             )}
           </span>
         </span>
@@ -131,8 +133,8 @@ export function EvidenceTab({
   return (
     <div>
       <p className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
-        <AiLabel>AI scores</AiLabel>
-        Every score cites a quote that appears word for word in the resume. Open a row to inspect it.
+        <AiLabel>Scored by AI</AiLabel>
+        Every score is backed by a quote that appears in the resume. Open a row to see the quote and why it earned that score.
       </p>
       <ul>
         {sorted.map((ev) => (
@@ -320,25 +322,42 @@ export function QuestionsTab({ detail }: { detail: CandidateDetail }) {
 }
 
 export function ScoreSummary({ detail }: { detail: CandidateDetail }) {
-  if (!detail.rank) return null;
+  if (!detail.rank) {
+    return (
+      <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+        {detail.stage === "needs_review"
+          ? "No score: the AI could not score this resume reliably. Read it under the Resume tab and decide yourself."
+          : "No score yet."}
+      </p>
+    );
+  }
   const { rank, of, score, must_have_gaps } = detail.rank;
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border px-4 py-3">
+    <div className="grid gap-x-8 gap-y-3 rounded-lg border bg-background px-4 py-3 sm:grid-cols-[auto_auto_1fr]">
       <div>
-        <p className="text-2xs text-muted-foreground uppercase tracking-wide">Rank</p>
-        <p className="num text-lg font-semibold">
+        <p className="text-2xs uppercase tracking-wide text-muted-foreground">Rank</p>
+        <p className="num text-xl font-semibold">
           #{rank} <span className="text-sm font-normal text-muted-foreground">of {of}</span>
         </p>
       </div>
       <div>
-        <p className="text-2xs text-muted-foreground uppercase tracking-wide">Weighted score</p>
-        <p className="num text-lg font-semibold">
-          {formatScore(score)} <span className="text-sm font-normal text-muted-foreground">/ 5</span>
+        <p className="flex items-center gap-1 text-2xs uppercase tracking-wide text-muted-foreground">
+          Overall match
+          <Hint>Each score is multiplied by how important that criterion is, then averaged. 5 is the best possible.</Hint>
+        </p>
+        <p className="flex items-center gap-2">
+          <span className="num text-xl font-semibold">
+            {formatScore(score)} <span className="text-sm font-normal text-muted-foreground">/ 5</span>
+          </span>
+          <MatchChip score={score} />
         </p>
       </div>
       {must_have_gaps.length > 0 && (
         <div className="min-w-0">
-          <p className="text-2xs text-muted-foreground uppercase tracking-wide">Missing must-haves</p>
+          <p className="flex items-center gap-1 text-2xs uppercase tracking-wide text-muted-foreground">
+            Missing required criteria
+            <Hint>Required criteria are the ones the job cannot do without. A candidate who scores below 2 on any is ranked below everyone who meets them all.</Hint>
+          </p>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {must_have_gaps.map((g) => (
               <Chip key={g} tone="warning">

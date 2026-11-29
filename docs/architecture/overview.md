@@ -1,6 +1,6 @@
 # Architecture overview
 
-HireLoop is one Python service (FastAPI + LangGraph), one Postgres database and, later, one Next.js frontend. Every agent reaches data, models and external APIs through three shared helpers, which is where retries, logging, token tracking and approval checks live.
+HireLoop is one Python service (FastAPI + LangGraph), one Postgres database and one Next.js frontend. Every agent reaches data, models and external APIs through three shared helpers, which is where retries, logging, token tracking and approval checks live.
 
 ## Components
 
@@ -38,13 +38,13 @@ flowchart TB
 
 | Layer | Module | Responsibility | Status |
 | --- | --- | --- | --- |
-| API | `app/api` | HTTP, validation, error mapping. No business logic. | Done (jobs, upload, search, health) |
-| Services | `app/services` | Use cases shared by API, CLI and agents | Done (jobs, ingestion) |
+| API | `app/api` | HTTP, validation, error mapping. No business logic. | Done (jobs, upload, search, pipeline, approvals, candidate detail, usage, evals, SSE events) |
+| Services | `app/services` | Use cases shared by API, CLI and agents | Done (jobs, ingestion, pipeline runs, insight views) |
 | RAG | `app/rag` | Parse, redact, chunk, embed, store, retrieve | Done |
 | Core | `app/core` | DB session, ORM models, LLM factory, logging, tracing, errors | Done |
-| Agents | `app/agents` | LangGraph pipeline, nodes, prompts | Planned (Day 2–3) |
-| Tools | `app/tools` | GitHub, email, `.ics` invites behind `@guarded_tool` | Planned (Day 3) |
-| Frontend | `frontend/` | Next.js UI | Planned (Day 4) |
+| Agents | `app/agents` | LangGraph pipeline, nodes, prompts | Done |
+| Tools | `app/tools` | GitHub, email, `.ics` invites behind `@guarded_tool` | Done |
+| Frontend | `frontend/` | Next.js UI | Done |
 
 ## Request flow: uploading resumes (built)
 

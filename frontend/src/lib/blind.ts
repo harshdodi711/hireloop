@@ -3,17 +3,18 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * "Blind view": hide candidate names and show neutral labels instead. On by default, so the
- * screen shows what the scoring models saw. Stored in localStorage; no names are sent anywhere.
+ * "Hide names": show neutral labels (Candidate 01, 02…) instead of names, the way the scoring
+ * models see people. Off by default so a new user can tell who is who. Stored in localStorage;
+ * no names are sent anywhere.
  */
 const KEY = "hireloop.blind";
 const listeners = new Set<() => void>();
 
 function read(): boolean {
   try {
-    return localStorage.getItem(KEY) !== "0";
+    return localStorage.getItem(KEY) === "1";
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -27,7 +28,7 @@ function subscribe(listener: () => void) {
 }
 
 export function useBlind(): [boolean, (value: boolean) => void] {
-  const blind = useSyncExternalStore(subscribe, read, () => true);
+  const blind = useSyncExternalStore(subscribe, read, () => false);
   const set = (value: boolean) => {
     try {
       localStorage.setItem(KEY, value ? "1" : "0");

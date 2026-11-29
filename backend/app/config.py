@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_json: bool = False
 
+    # Browser origins allowed to call the API (comma-separated). Add your deployed frontend.
+    cors_origins: str = "http://localhost:3000"
+
     # Database (SQLAlchemy URL, psycopg 3 driver)
     database_url: str = "postgresql+psycopg://hireloop:hireloop@localhost:5432/hireloop"
 
@@ -71,6 +74,11 @@ class Settings(BaseSettings):
 
     # Paths
     samples_dir: Path = REPO_ROOT / "data" / "samples"
+    eval_dir: Path = REPO_ROOT / "data" / "eval"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
     def github_enabled(self) -> bool:

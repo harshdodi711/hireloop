@@ -70,4 +70,5 @@ def test_evidence_issues_flags_scores_without_quotes() -> None:
         {"criterion": "SQL", "score": 3.0, "evidence": [{"chunk_id": "c", "quote": "q"}]},
     ]
     issues = evidence_issues(rows)
-    assert len(issues) == 1 and issues[0].startswith("Kafka")
+    assert len(issues) == 1 and issues[0].criterion == "Kafka" and issues[0].missing_evidence
+    assert "Cite a verbatim quote" in str(issues[0])

@@ -20,6 +20,7 @@ class Person:
     id: uuid.UUID
     display_name: str
     stage: m.CandidateStage
+    flags: list[str]
 
 
 class Flow:
@@ -61,4 +62,4 @@ class Flow:
     async def candidates(self) -> list[Person]:
         self.session.expire_all()
         rows = await jobs_svc.list_candidates(self.session, self.job_id)
-        return [Person(c.id, c.display_name, c.stage) for c in rows]
+        return [Person(c.id, c.display_name, c.stage, list(c.flags)) for c in rows]

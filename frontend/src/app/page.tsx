@@ -3,14 +3,14 @@ import Link from "next/link";
 
 import { Page, PageHeader } from "@/components/hl/page";
 import { buttonVariants } from "@/components/ui/button";
-import { JobsTable } from "@/features/jobs/jobs-table";
+import { Dashboard } from "@/features/dashboard/dashboard";
 
-export default function JobsPage() {
+export default function DashboardPage() {
   return (
     <Page>
       <PageHeader
-        title="Jobs"
-        description="Each job has its own rubric, candidates and approvals."
+        title="Dashboard"
+        description="What needs your decision, and how your hiring is going."
         actions={
           <Link href="/jobs/new" className={buttonVariants()}>
             <Plus data-icon="inline-start" />
@@ -18,7 +18,7 @@ export default function JobsPage() {
           </Link>
         }
       />
-      <JobsTable />
+      <Dashboard />
     </Page>
   );
 }

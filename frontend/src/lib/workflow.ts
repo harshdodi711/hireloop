@@ -81,29 +81,29 @@ export function deriveSteps(s: Snapshot | null): Step[] {
   const steps: Step[] = [
     {
       id: "rubric",
-      title: "Rubric builder",
-      description: "Turns the job description into weighted criteria.",
+      title: "Draft criteria",
+      description: "Turns the job description into what candidates are scored on.",
       actor: "ai",
       state: rubric,
     },
     {
       id: "rubric_approval",
-      title: "Rubric approval",
+      title: "Criteria approval",
       description: "You approve, edit or reject the criteria.",
       actor: "human",
       state: rubricApproval,
     },
     {
       id: "screening",
-      title: "Screening",
-      description: "Scores every candidate against the rubric, citing resume quotes.",
+      title: "Score candidates",
+      description: "Scores every candidate against the criteria, with a resume quote behind each score.",
       actor: "ai",
       state: screening,
       detail: snap.candidates_total ? `${snap.candidates_scored} of ${snap.candidates_total} scored` : undefined,
       children: [
         {
           id: "critic",
-          title: "Evidence critic",
+          title: "Quote check",
           state: screeningDone ? "done" : screening === "running" ? "running" : "pending",
           detail:
             snap.critic_retries > 0
@@ -120,7 +120,7 @@ export function deriveSteps(s: Snapshot | null): Step[] {
             checked > 0
               ? `${checked} profile${checked === 1 ? "" : "s"} used as evidence`
               : screeningDone
-                ? "Skipped (no token or no profiles)"
+                ? "Skipped (no GitHub token, or no profile found)"
                 : undefined,
         },
       ],
@@ -135,7 +135,7 @@ export function deriveSteps(s: Snapshot | null): Step[] {
     },
     {
       id: "kit",
-      title: "Interview kit",
+      title: "Interview questions and emails",
       description: "Five questions per candidate and a drafted invitation.",
       actor: "ai",
       state: skippedIfEnded(kit),

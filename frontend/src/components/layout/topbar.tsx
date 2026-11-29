@@ -48,13 +48,13 @@ function BlindToggle() {
         ) : (
           <Eye className="size-4 text-muted-foreground" aria-hidden />
         )}
-        <span className="hidden font-medium sm:inline">Blind view</span>
-        <Switch checked={blind} onCheckedChange={setBlind} aria-label="Blind view" />
+        <span className="hidden font-medium sm:inline">Hide names</span>
+        <Switch checked={blind} onCheckedChange={setBlind} aria-label="Hide candidate names" />
       </TooltipTrigger>
-      <TooltipContent className="max-w-60">
+      <TooltipContent className="max-w-64">
         {blind
-          ? "Names are hidden, as they are for the scoring models. Turn off to see names."
-          : "Names are visible. The models still never see them."}
+          ? "Names are hidden: candidates show as Candidate 01, 02… the way the AI sees them. Turn off to see names."
+          : "Turn on to show candidates as Candidate 01, 02… and judge on the work alone. The AI never sees names either way."}
       </TooltipContent>
     </Tooltip>
   );

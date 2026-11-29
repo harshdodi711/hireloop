@@ -8,7 +8,7 @@ export function AiLabel({ children = "AI draft", className }: { children?: React
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center gap-1 rounded-sm border border-ai-border bg-ai-soft px-1.5 text-2xs font-medium text-ai",
+        "inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-sm border border-ai-border bg-ai-soft px-1.5 text-2xs font-medium text-ai",
         className,
       )}
     >
