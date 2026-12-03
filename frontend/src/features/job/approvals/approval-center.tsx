@@ -41,7 +41,7 @@ function History({ approvals }: { approvals: Approval[] }) {
   return (
     <section className="mt-8">
       <SectionTitle>Your decisions</SectionTitle>
-      <ul className="divide-y rounded-lg border">
+      <ul className="surface divide-y rounded-xl">
         {decided.map((a) => (
           <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
             <span className="flex items-baseline gap-3">

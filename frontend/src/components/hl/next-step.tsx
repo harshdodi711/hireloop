@@ -8,7 +8,7 @@ import type { NextTone } from "@/lib/journey";
 import { cn } from "@/lib/utils";
 
 const STYLE: Record<NextTone, string> = {
-  idle: "border-border bg-card",
+  idle: "surface",
   working: "border-ai-border bg-ai-soft",
   you: "border-warning/50 bg-warning-soft",
   done: "border-success/40 bg-success-soft",
@@ -55,7 +55,7 @@ export function NextStep({
   action?: ReactNode;
 }) {
   return (
-    <section className={cn("rounded-lg border p-4 transition-colors sm:p-5", STYLE[tone])} aria-live="polite">
+    <section className={cn("rounded-xl border p-4 transition-colors sm:p-5", STYLE[tone])} aria-live="polite">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={`${tone}:${title}`}

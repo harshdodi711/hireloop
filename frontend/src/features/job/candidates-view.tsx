@@ -4,7 +4,8 @@ import { ShieldAlert, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/hl/page";
-import { ScoreBar } from "@/components/hl/score-bar";
+import { Avatar } from "@/components/hl/avatar";
+import { ScoreRing } from "@/components/hl/score-ring";
 import { MatchChip, StageBadge } from "@/components/hl/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Candidate, CandidateStage } from "@/lib/api/client";
@@ -71,7 +72,7 @@ export function CandidatesView({
   const screening = snapshot?.phase === "screening";
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[20rem_1fr]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[20rem_1fr]">
       <section aria-label="Candidates" className="lg:sticky lg:top-4">
         <div className="mb-2 flex flex-wrap gap-1.5">
           {FILTERS.filter((f) => f.id === "all" || counts[f.id] > 0).map((f) => (
@@ -89,7 +90,7 @@ export function CandidatesView({
             </button>
           ))}
         </div>
-        <ul className="max-h-[calc(100vh-16rem)] divide-y overflow-y-auto rounded-lg border bg-card">
+        <ul className="surface max-h-[calc(100vh-16rem)] divide-y overflow-y-auto rounded-xl">
           {shown.map((c) => {
             const r = byId.get(c.id);
             const stage = stageOf(c);
@@ -101,11 +102,11 @@ export function CandidatesView({
                   onClick={() => onSelect(c.id)}
                   aria-current={active ? "true" : undefined}
                   className={cn(
-                    "flex w-full items-center gap-3 border-l-2 px-3 py-2.5 text-left outline-none transition-colors focus-visible:bg-muted",
+                    "flex w-full items-center gap-3 border-l-2 px-3 py-3 text-left outline-none transition-colors focus-visible:bg-muted",
                     active ? "border-primary bg-accent/60" : "border-transparent hover:bg-muted/50",
                   )}
                 >
-                  <span className="num w-6 shrink-0 text-xs text-muted-foreground">{r ? `#${r.rank}` : "–"}</span>
+                  <Avatar label={label(c.id)} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
                       <span className="truncate text-sm font-medium">{label(c.id)}</span>
@@ -113,18 +114,21 @@ export function CandidatesView({
                         <ShieldAlert className="size-3.5 shrink-0 text-warning" aria-label="Hidden text removed" />
                       )}
                     </span>
-                    {r ? (
-                      <ScoreBar value={r.score} className="mt-1.5" />
-                    ) : screening && stage === "new" ? (
-                      <span className="mt-1 flex items-center gap-1.5 text-xs text-ai">
-                        <span className="size-1.5 animate-pulse rounded-full bg-ai" aria-hidden />
-                        Scoring…
-                      </span>
-                    ) : null}
+                    <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      {r && <span className="num">#{r.rank}</span>}
+                      {r && stage === "screening" ? (
+                        <MatchChip score={r.score} />
+                      ) : screening && stage === "new" ? (
+                        <span className="flex items-center gap-1.5 text-ai">
+                          <span className="size-1.5 animate-pulse rounded-full bg-ai" aria-hidden />
+                          Scoring…
+                        </span>
+                      ) : (
+                        <StageBadge stage={stage} />
+                      )}
+                    </span>
                   </span>
-                  <span className="shrink-0">
-                    {r && stage === "screening" ? <MatchChip score={r.score} /> : <StageBadge stage={stage} />}
-                  </span>
+                  {r && <ScoreRing value={r.score} size={38} />}
                 </button>
               </li>
             );
@@ -133,7 +137,7 @@ export function CandidatesView({
         </ul>
       </section>
 
-      <section aria-label="Candidate details" className="min-h-96 rounded-lg border bg-card">
+      <section aria-label="Candidate details" className="surface min-h-96 min-w-0 rounded-xl">
         <CandidatePanel jobId={jobId} candidateId={selected} />
       </section>
     </div>

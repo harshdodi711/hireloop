@@ -13,7 +13,7 @@ export default function JobsPage() {
     <Page>
       <PageHeader
         title="Jobs"
-        description="Each job has its own criteria, candidates and approvals. Open one to see what the AI is doing and what it needs from you."
+        description="Every role you are hiring for. Jobs that need your decision are listed first."
         actions={
           <Link href="/jobs/new" className={buttonVariants()}>
             <Plus data-icon="inline-start" />
@@ -21,7 +21,7 @@ export default function JobsPage() {
           </Link>
         }
       />
-      <JobsTable />
+      <JobsTable controls />
     </Page>
   );
 }

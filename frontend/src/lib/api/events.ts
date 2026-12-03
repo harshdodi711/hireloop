@@ -3,6 +3,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { getToken } from "@/lib/auth";
+
 import { API_URL } from "./client";
 import { jobKeys } from "./hooks";
 import type { Snapshot } from "./types";
@@ -19,7 +21,10 @@ export function useJobEvents(jobId: string) {
   const [live, setLive] = useState(false);
 
   useEffect(() => {
-    const source = new EventSource(`${API_URL}/jobs/${jobId}/events`);
+    const source = new EventSource(
+      // EventSource cannot set headers, so the token travels in the query string.
+      `${API_URL}/jobs/${jobId}/events?token=${encodeURIComponent(getToken() ?? "")}`,
+    );
     source.onopen = () => setLive(true);
     source.onerror = () => setLive(false); // EventSource reconnects by itself
     source.onmessage = (event) => {

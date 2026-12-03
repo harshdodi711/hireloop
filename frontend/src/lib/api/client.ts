@@ -3,6 +3,8 @@
  * (`npm run gen:api`), so a backend change that breaks the UI fails the type check.
  */
 
+import { clearToken, getToken } from "@/lib/auth";
+
 import type { components } from "./schema";
 
 type S = components["schemas"];
@@ -23,6 +25,8 @@ export type Overview = S["OverviewOut"];
 export type WaitingItem = S["WaitingItem"];
 export type EvalReport = S["EvalReport"];
 export type EvalMetric = S["Metric"];
+export type Session = { email: string; token: string; expires_at: number };
+export type Me = { email: string; auth_enabled: boolean };
 export type JobStatus = Job["status"];
 export type CandidateStage = Candidate["stage"];
 
@@ -52,9 +56,20 @@ async function errorMessage(res: Response): Promise<string> {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, init);
+    const token = getToken();
+    const headers = new Headers(init?.headers);
+    if (token) headers.set("authorization", `Bearer ${token}`);
+    res = await fetch(`${API_URL}${path}`, { ...init, headers });
   } catch {
     throw new ApiError(`Cannot reach the API at ${API_URL}. Is the backend running?`, 0);
+  }
+  if (res.status === 401 && path !== "/auth/login") {
+    // Session missing or expired: drop it and send the user to sign in.
+    clearToken();
+    if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = "/login"; // full reload also clears cached data
+    }
   }
   if (!res.ok) throw new ApiError(await errorMessage(res), res.status);
   return (await res.json()) as T;
@@ -67,6 +82,10 @@ const json = (body: unknown): RequestInit => ({
 });
 
 export const api = {
+  auth: {
+    login: (body: { email: string; password: string }) => request<Session>("/auth/login", json(body)),
+    me: () => request<Me>("/auth/me"),
+  },
   health: () => request<{ status: string; database: string }>("/health"),
   overview: () => request<Overview>("/overview"),
   jobs: {

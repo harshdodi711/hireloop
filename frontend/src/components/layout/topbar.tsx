@@ -1,16 +1,22 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { Eye, EyeOff, Moon, Sun } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Eye, EyeOff, LogOut, Moon, Search, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api/client";
+import { useJob } from "@/lib/api/hooks";
+import { clearToken } from "@/lib/auth";
 import { useBlind } from "@/lib/blind";
 import { cn } from "@/lib/utils";
 
+import { CommandMenu, useCommandShortcut } from "./command-menu";
 import { Logo } from "./logo";
 
 function ApiStatus() {
@@ -75,17 +81,99 @@ function ThemeToggle() {
   );
 }
 
-export function Topbar() {
+function SignOut({ email }: { email: string }) {
+  const router = useRouter();
+  const qc = useQueryClient();
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background px-4">
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Sign out ${email}`}
+            onClick={() => {
+              clearToken();
+              qc.clear();
+              router.replace("/login");
+            }}
+          />
+        }
+      >
+        <LogOut className="size-4" aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent>Sign out ({email})</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function JobName({ id }: { id: string }) {
+  const { data } = useJob(id);
+  return <span className="max-w-56 truncate">{data?.title ?? "Job"}</span>;
+}
+
+/** Where you are, with the real job name. Earlier parts are links, so going back is one click. */
+function Crumbs() {
+  const path = usePathname();
+  const crumbs: { label: React.ReactNode; href?: string }[] = [];
+  if (path === "/" || path.startsWith("/approvals")) crumbs.push({ label: "Inbox" });
+  else if (path.startsWith("/analytics")) crumbs.push({ label: "Insights" });
+  else if (path.startsWith("/jobs")) {
+    const id = path.split("/")[2];
+    crumbs.push({ label: "Jobs", href: path === "/jobs" ? undefined : "/jobs" });
+    if (id === "new") crumbs.push({ label: "New job" });
+    else if (id) crumbs.push({ label: <JobName id={id} /> });
+  }
+  return (
+    <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-1.5 text-sm md:flex">
+      {crumbs.map((c, i) => (
+        <span key={i} className={cn("flex min-w-0 items-center gap-1.5", i === crumbs.length - 1 ? "font-medium" : "text-muted-foreground")}>
+          {i > 0 && <span aria-hidden className="text-muted-foreground/50">/</span>}
+          {c.href ? (
+            <Link href={c.href} className="hover:text-foreground hover:underline">
+              {c.label}
+            </Link>
+          ) : (
+            c.label
+          )}
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+function SearchButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Search"
+      className="flex h-8 items-center gap-2 rounded-lg border bg-card px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+    >
+      <Search className="size-3.5" aria-hidden />
+      <span className="hidden lg:inline">Search</span>
+      <kbd className="num hidden rounded border px-1 text-2xs lg:inline">Ctrl K</kbd>
+    </button>
+  );
+}
+
+export function Topbar({ email, canSignOut }: { email: string; canSignOut: boolean }) {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const toggle = useCallback(() => setSearchOpen((o) => !o), []);
+  useCommandShortcut(toggle);
+  return (
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between border-b bg-background/70 px-4 backdrop-blur-md md:px-6">
       <div className="md:hidden">
         <Logo />
       </div>
-      <div className="hidden md:block" />
+      <Crumbs />
+      <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
       <div className="flex items-center gap-4">
+        <SearchButton onClick={toggle} />
         <ApiStatus />
         <BlindToggle />
         <ThemeToggle />
+        {canSignOut && <SignOut email={email} />}
       </div>
     </header>
   );

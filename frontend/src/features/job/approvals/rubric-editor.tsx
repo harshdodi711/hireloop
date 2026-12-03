@@ -26,7 +26,7 @@ export function RubricEditor({ jobId, pending }: { jobId: string; pending: Rubri
     setCriteria((rows) => rows.map((r, idx) => (idx === i ? { ...r, ...change } : r)));
 
   return (
-    <section className="rounded-lg border border-dashed border-ai-border bg-ai-soft/40">
+    <section className="rounded-xl border border-dashed border-ai-border bg-ai-soft/40">
       <header className="flex items-start justify-between gap-4 border-b border-dashed border-ai-border px-4 py-3">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold">

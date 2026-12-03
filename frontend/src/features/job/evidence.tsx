@@ -7,6 +7,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { AiLabel } from "@/components/hl/actor-labels";
 import { EmptyState } from "@/components/hl/page";
 import { ScoreBar } from "@/components/hl/score-bar";
+import { ScoreRing } from "@/components/hl/score-ring";
 import { Hint } from "@/components/hl/hint";
 import { Chip, MatchChip } from "@/components/hl/status-badge";
 import type { CandidateDetail, CandidateEvaluation } from "@/lib/api/client";
@@ -266,7 +267,7 @@ export function GithubTab({ detail }: { detail: CandidateDetail }) {
           ))}
         </div>
       )}
-      <ul className="divide-y rounded-lg border">
+      <ul className="surface divide-y rounded-xl">
         {(gh.top_repos ?? []).map((r) => (
           <li key={r.name} className="flex items-start justify-between gap-3 px-3 py-2.5">
             <div className="min-w-0">
@@ -333,23 +334,24 @@ export function ScoreSummary({ detail }: { detail: CandidateDetail }) {
   }
   const { rank, of, score, must_have_gaps } = detail.rank;
   return (
-    <div className="grid gap-x-8 gap-y-3 rounded-lg border bg-background px-4 py-3 sm:grid-cols-[auto_auto_1fr]">
+    <div className="grid items-center gap-x-8 gap-y-3 rounded-xl bg-muted/50 px-4 py-3.5 sm:grid-cols-[auto_auto_1fr]">
+      <div className="flex items-center gap-3">
+        <ScoreRing value={score} size={56} />
+        <div>
+          <p className="flex items-center gap-1 text-2xs uppercase tracking-wide text-muted-foreground">
+            Overall match
+            <Hint>Each score is multiplied by how important that criterion is, then averaged. 5 is the best possible.</Hint>
+          </p>
+          <p className="mt-0.5 flex items-center gap-2">
+            <span className="num text-sm text-muted-foreground">{formatScore(score)} / 5</span>
+            <MatchChip score={score} />
+          </p>
+        </div>
+      </div>
       <div>
         <p className="text-2xs uppercase tracking-wide text-muted-foreground">Rank</p>
         <p className="num text-xl font-semibold">
           #{rank} <span className="text-sm font-normal text-muted-foreground">of {of}</span>
-        </p>
-      </div>
-      <div>
-        <p className="flex items-center gap-1 text-2xs uppercase tracking-wide text-muted-foreground">
-          Overall match
-          <Hint>Each score is multiplied by how important that criterion is, then averaged. 5 is the best possible.</Hint>
-        </p>
-        <p className="flex items-center gap-2">
-          <span className="num text-xl font-semibold">
-            {formatScore(score)} <span className="text-sm font-normal text-muted-foreground">/ 5</span>
-          </span>
-          <MatchChip score={score} />
         </p>
       </div>
       {must_have_gaps.length > 0 && (

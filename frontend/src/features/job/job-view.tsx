@@ -1,11 +1,10 @@
 "use client";
 
-import { ArrowLeft, Hand, Loader2, Play, RotateCcw } from "lucide-react";
-import Link from "next/link";
+import { Hand, History, Loader2, Play, RotateCcw } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
-import { EmptyState, Page, PageHeader } from "@/components/hl/page";
+import { EmptyState, Page } from "@/components/hl/page";
 import { JobStatusBadge } from "@/components/hl/status-badge";
 import { Stepper } from "@/components/hl/stepper";
 import { Button } from "@/components/ui/button";
@@ -16,15 +15,16 @@ import { useCandidates, useJob, usePipeline, useStartPipeline } from "@/lib/api/
 import { deriveJourney, phaseFromStatus, type ActionKind } from "@/lib/journey";
 import { cn } from "@/lib/utils";
 
+import { ActivitySheet } from "./activity-sheet";
 import { ApprovalCenter } from "./approvals/approval-center";
 import { CandidateDrawer } from "./candidate-drawer";
 import { CandidateNamesProvider } from "./candidate-names";
 import { CandidatesView } from "./candidates-view";
 import { Insights } from "./insights";
 import { JobOverview } from "./overview";
-import { Workflow } from "./workflow";
 
-const TABS = ["overview", "candidates", "approvals", "activity", "costs"] as const;
+// Activity is a drawer now, not a tab. Old links with ?tab=activity just open the default tab.
+const TABS = ["overview", "candidates", "approvals", "costs"] as const;
 type Tab = (typeof TABS)[number];
 
 export function JobSkeleton() {
@@ -45,7 +45,8 @@ function useUrlState() {
   const params = useSearchParams();
 
   const rawTab = params.get("tab");
-  const tab: Tab = TABS.includes(rawTab as Tab) ? (rawTab as Tab) : "overview";
+  // null when the link has no tab: the page then opens on whatever needs the recruiter most.
+  const explicitTab: Tab | null = TABS.includes(rawTab as Tab) ? (rawTab as Tab) : null;
   const candidateId = params.get("c");
 
   // history.replaceState is picked up by useSearchParams, so switching is instant and does not
@@ -61,18 +62,18 @@ function useUrlState() {
   );
 
   return {
-    tab,
+    explicitTab,
     candidateId,
-    setTab: (t: Tab) => update({ tab: t === "overview" ? null : t }),
+    update,
+    setTab: (t: Tab) => update({ tab: t }),
     select: (id: string) => update({ c: id }),
-    // From the approvals tab a candidate opens in a drawer; from anywhere else, in the Candidates tab.
-    open: (id: string) => update(tab === "approvals" ? { c: id } : { tab: "candidates", c: id }),
     closeDrawer: () => update({ c: null }),
   };
 }
 
 export function JobView({ jobId }: { jobId: string }) {
   const url = useUrlState();
+  const [activityOpen, setActivityOpen] = useState(false);
   const job = useJob(jobId);
   const candidates = useCandidates(jobId);
   const pipeline = usePipeline(jobId);
@@ -102,6 +103,11 @@ export function JobView({ jobId }: { jobId: string }) {
     [snapshot, status, pendingKind, total, scored, needsReview],
   );
 
+  // Open on Approvals when the AI is waiting for a decision, otherwise on the overview.
+  const tab: Tab = url.explicitTab ?? (journey.next.tone === "you" ? "approvals" : "overview");
+  // From the approvals tab a candidate opens in a drawer; from anywhere else, in the Candidates tab.
+  const openCandidate = (id: string) => url.update(tab === "approvals" ? { c: id } : { tab: "candidates", c: id });
+
   if (job.error) {
     return (
       <Page>
@@ -122,31 +128,31 @@ export function JobView({ jobId }: { jobId: string }) {
   return (
     <CandidateNamesProvider candidates={candidateList}>
       <Page>
-        <PageHeader
-          eyebrow={
-            <Link href="/jobs" className="inline-flex items-center gap-1 hover:text-foreground">
-              <ArrowLeft className="size-3" aria-hidden /> Jobs
-            </Link>
-          }
-          title={
-            <span className="flex items-center gap-3">
-              {jobData.title}
-              <JobStatusBadge status={status} />
-            </span>
-          }
-          description={
-            total === 0 ? "No resumes uploaded." : `${total} candidate${total === 1 ? "" : "s"} · ${scored} scored`
-          }
-          actions={
-            <>
-              <span
-                className={cn("flex items-center gap-1.5 text-xs", live ? "text-muted-foreground" : "text-warning")}
-                title={live ? "This page updates by itself" : "Reconnecting to live updates"}
-              >
-                <span className={cn("size-1.5 rounded-full", live ? "bg-success" : "animate-pulse bg-warning")} aria-hidden />
-                {live ? "Live" : "Reconnecting"}
-              </span>
-              {canStart && (
+        {/* One header card: who this job is, what is happening, and where it is in the process. */}
+        <section className="surface mb-6 rounded-xl">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 p-4 sm:p-5">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">{jobData.title}</h1>
+                <JobStatusBadge status={status} />
+              </div>
+              <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+                {total === 0 ? "No resumes uploaded" : `${total} candidate${total === 1 ? "" : "s"} · ${scored} scored`}
+                <span
+                  className={cn("inline-flex items-center gap-1.5 text-xs", live ? "" : "text-warning")}
+                  title={live ? "This page updates by itself" : "Reconnecting to live updates"}
+                >
+                  <span className={cn("size-1.5 rounded-full", live ? "bg-success" : "animate-pulse bg-warning")} aria-hidden />
+                  {live ? "Live" : "Reconnecting"}
+                </span>
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Button variant="outline" onClick={() => setActivityOpen(true)}>
+                <History data-icon="inline-start" />
+                Activity
+              </Button>
+              {canStart && tab !== "overview" && (
                 <Button onClick={() => start.mutate()} disabled={start.isPending}>
                   {start.isPending ? (
                     <Loader2 className="animate-spin" data-icon="inline-start" />
@@ -158,16 +164,15 @@ export function JobView({ jobId }: { jobId: string }) {
                   {status === "failed" ? "Retry" : "Start screening"}
                 </Button>
               )}
-            </>
-          }
-        />
+            </div>
+          </div>
+          <div className="border-t px-4 pt-4 pb-3 sm:px-8">
+            <Stepper steps={journey.steps} />
+          </div>
+        </section>
 
-        <div className="mb-6 rounded-lg border bg-card px-4 pt-4 pb-3 sm:px-8">
-          <Stepper steps={journey.steps} />
-        </div>
-
-        {journey.next.tone === "you" && url.tab !== "overview" && url.tab !== "approvals" && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-soft px-4 py-2.5">
+        {journey.next.tone === "you" && tab !== "overview" && tab !== "approvals" && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning-soft px-4 py-2.5">
             <p className="flex items-center gap-2 text-sm font-medium text-warning">
               <Hand className="size-4" aria-hidden />
               {journey.next.title}: the AI is waiting for your decision.
@@ -178,13 +183,12 @@ export function JobView({ jobId }: { jobId: string }) {
           </div>
         )}
 
-        <Tabs value={url.tab} onValueChange={(v) => url.setTab(v as Tab)}>
-          <TabsList variant="line" className="mb-5 h-9 w-full justify-start border-b">
+        <Tabs value={tab} onValueChange={(v) => url.setTab(v as Tab)}>
+          <TabsList variant="line" className="mb-5 h-9 w-full justify-start overflow-x-auto overflow-y-hidden border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {[
               ["overview", "Overview"],
               ["candidates", "Candidates"],
               ["approvals", "Approvals"],
-              ["activity", "Activity"],
               ["costs", "Costs"],
             ].map(([value, label]) => (
               <TabsTrigger key={value} value={value} className="flex-none px-3">
@@ -206,27 +210,31 @@ export function JobView({ jobId }: { jobId: string }) {
               needsReview={needsReview}
               busy={start.isPending}
               onAction={act}
-              onOpen={url.open}
-              onSeeActivity={() => url.setTab("activity")}
+              onOpen={openCandidate}
+              onSeeActivity={() => setActivityOpen(true)}
             />
           </TabsContent>
           <TabsContent value="candidates">
             <CandidatesView jobId={jobId} snapshot={snapshot} selectedId={url.candidateId} onSelect={url.select} />
           </TabsContent>
           <TabsContent value="approvals">
-            <ApprovalCenter jobId={jobId} onOpenCandidate={url.open} />
-          </TabsContent>
-          <TabsContent value="activity">
-            <Workflow snapshot={snapshot} onReview={() => url.setTab("approvals")} onOpen={url.open} />
+            <ApprovalCenter jobId={jobId} onOpenCandidate={openCandidate} />
           </TabsContent>
           <TabsContent value="costs">
             <Insights jobId={jobId} />
           </TabsContent>
         </Tabs>
 
+        <ActivitySheet
+          open={activityOpen}
+          onOpenChange={setActivityOpen}
+          items={snapshot?.activity ?? []}
+          onOpenCandidate={openCandidate}
+        />
+
         <CandidateDrawer
           jobId={jobId}
-          candidateId={url.tab === "approvals" ? url.candidateId : null}
+          candidateId={tab === "approvals" ? url.candidateId : null}
           onClose={url.closeDrawer}
         />
       </Page>

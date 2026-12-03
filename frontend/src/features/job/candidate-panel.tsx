@@ -3,6 +3,7 @@
 import { ShieldAlert, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
+import { Avatar } from "@/components/hl/avatar";
 import { StageBadge } from "@/components/hl/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -49,8 +50,11 @@ function PanelBody({ jobId, candidateId }: { jobId: string; candidateId: string 
     <div className="space-y-5 p-4 sm:p-5">
       <header className="space-y-3">
         <div className="flex items-center gap-3">
-          <h2 className="text-lg font-semibold tracking-tight">{label(candidateId)}</h2>
-          <StageBadge stage={detail.stage} />
+          <Avatar label={label(candidateId)} className="size-11 text-sm" />
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-semibold tracking-tight">{label(candidateId)}</h2>
+            <StageBadge stage={detail.stage} />
+          </div>
         </div>
         {detail.flags.includes("hidden_text_removed") && (
           <p className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-xs text-warning">
@@ -71,7 +75,7 @@ function PanelBody({ jobId, candidateId }: { jobId: string; candidateId: string 
       <ScoreSummary detail={detail} />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as PanelTab)}>
-        <TabsList variant="line" className="h-9 w-full justify-start border-b">
+        <TabsList variant="line" className="h-9 w-full justify-start overflow-x-auto overflow-y-hidden border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <TabsTrigger value="evidence" className="flex-none px-3">
             Why this score
           </TabsTrigger>

@@ -66,7 +66,7 @@ export function Stepper({ steps }: { steps: JourneyStep[] }) {
             </div>
             <span
               className={cn(
-                "mt-2 px-1 text-center text-xs leading-tight",
+                "mt-2 px-0.5 text-center text-2xs leading-tight sm:px-1 sm:text-xs",
                 step.state === "upcoming" || step.state === "skipped" ? "text-muted-foreground" : "font-medium text-foreground",
                 step.state === "waiting" && "text-warning",
                 step.state === "failed" && "text-destructive",

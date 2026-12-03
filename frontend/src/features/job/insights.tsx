@@ -63,7 +63,7 @@ function CostSection({ usage }: { usage: Usage }) {
 
       <section>
         <SectionTitle>Where it went, by step</SectionTitle>
-        <div className="overflow-hidden rounded-lg border bg-card">
+        <div className="surface overflow-hidden rounded-xl">
           <Table>
             <TableHeader>
               <TableRow>
@@ -105,7 +105,7 @@ function CostSection({ usage }: { usage: Usage }) {
       {by_candidate.length > 0 && (
         <section>
           <SectionTitle>Per candidate</SectionTitle>
-          <div className="max-h-72 overflow-y-auto rounded-lg border bg-card">
+          <div className="surface max-h-72 overflow-y-auto rounded-xl">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -137,7 +137,7 @@ function CostSection({ usage }: { usage: Usage }) {
           : "Add Langfuse keys to also get a full trace of every call. "}
         How well the AI performs on test resumes is under{" "}
         <Link href="/analytics" className="font-medium text-primary hover:underline">
-          Analytics
+          Insights
         </Link>
         .
       </p>

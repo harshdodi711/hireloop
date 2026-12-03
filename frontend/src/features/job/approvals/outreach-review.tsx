@@ -25,7 +25,7 @@ function DraftCard({ draft, edit, onChange }: { draft: OutreachDraft; edit: Edit
   const [showQuestions, setShowQuestions] = useState(false);
   const blocked = !draft.to;
   return (
-    <li className={cn("rounded-lg border border-dashed border-ai-border bg-ai-soft/40", !edit.send && "opacity-60")}>
+    <li className={cn("rounded-xl border border-dashed border-ai-border bg-ai-soft/40", !edit.send && "opacity-60")}>
       <header className="flex items-center justify-between gap-3 border-b border-dashed border-ai-border px-4 py-3">
         <div className="min-w-0">
           {/* The email is addressed to this person, so the name is shown even in blind view. */}
@@ -154,7 +154,7 @@ export function OutreachReview({ jobId, pending }: { jobId: string; pending: Out
           />
         ))}
       </ul>
-      <div className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3">
+      <div className="flex items-center justify-between gap-3 surface rounded-xl px-4 py-3">
         <p className="text-sm text-muted-foreground">
           {sending.length === 0 ? "No emails will be sent." : `${plural(sending.length, "email")} will be sent.`}
           {emptyField && <span className="ml-2 text-destructive">A subject or message is empty.</span>}
