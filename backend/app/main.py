@@ -3,13 +3,14 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.agents.runtime import open_graph
-from app.api.routes import evals, health, jobs, overview, pipeline, search
+from app.api.routes import auth, evals, health, jobs, overview, pipeline, search
 from app.config import get_settings
+from app.core.auth import require_user
 from app.core.db import get_engine
 from app.core.errors import ConflictError, HireLoopError, InvalidDocumentError, NotFoundError
 from app.core.logging import configure_logging, log
@@ -53,8 +54,10 @@ def create_app() -> FastAPI:
             status_code=code, content={"error": type(exc).__name__, "detail": str(exc)}
         )
 
-    for module in (health, jobs, pipeline, search, evals, overview):
-        app.include_router(module.router)
+    app.include_router(health.router)
+    app.include_router(auth.router)
+    for module in (jobs, pipeline, search, evals, overview):
+        app.include_router(module.router, dependencies=[Depends(require_user)])
     return app
 
 

@@ -22,6 +22,12 @@ class Settings(BaseSettings):
     # Browser origins allowed to call the API (comma-separated). Add your deployed frontend.
     cors_origins: str = "http://localhost:3000"
 
+    # Login. One recruiter account from the environment; empty AUTH_PASSWORD leaves the API open.
+    auth_email: str = "recruiter@hireloop.dev"
+    auth_password: SecretStr = SecretStr("")
+    auth_secret: SecretStr = SecretStr("change-me-in-production")  # signs session tokens
+    auth_token_hours: int = 12
+
     # Database (SQLAlchemy URL, psycopg 3 driver)
     database_url: str = "postgresql+psycopg://hireloop:hireloop@localhost:5432/hireloop"
 
