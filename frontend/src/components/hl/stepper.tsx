@@ -27,54 +27,57 @@ const STATE_WORD: Record<JourneyStep["state"], string> = {
 function Mark({ step, index }: { step: JourneyStep; index: number }) {
   switch (step.state) {
     case "done":
-      return <Check className="size-3.5" strokeWidth={3} aria-hidden />;
+      return <Check className="size-3" strokeWidth={3} aria-hidden />;
     case "current":
-      return <Loader2 className="size-3.5 animate-spin" aria-hidden />;
+      return <Loader2 className="size-3 animate-spin" aria-hidden />;
     case "waiting":
-      return <Hand className="size-3.5" aria-hidden />;
+      return <Hand className="size-3" aria-hidden />;
     case "failed":
-      return <X className="size-3.5" strokeWidth={3} aria-hidden />;
+      return <X className="size-3" strokeWidth={3} aria-hidden />;
     case "skipped":
-      return <Minus className="size-3.5" aria-hidden />;
+      return <Minus className="size-3" aria-hidden />;
     default:
-      return <span className="num text-xs">{index + 1}</span>;
+      return <span className="num text-2xs">{index + 1}</span>;
   }
 }
 
-/** The whole journey at a glance: where you are, what is done, what needs you. */
+/** The whole journey in one slim row: small dots, the active step named, the rest quiet. */
 export function Stepper({ steps }: { steps: JourneyStep[] }) {
+  const active = (st: JourneyStep["state"]) => st === "current" || st === "waiting" || st === "failed";
   return (
-    <ol className="flex w-full items-start" aria-label="Progress">
+    <ol className="flex w-full items-center gap-1.5" aria-label="Progress">
       {steps.map((step, i) => {
         const last = i === steps.length - 1;
+        const on = active(step.state);
         return (
-          <li key={step.id} className={cn("relative flex min-w-0 flex-1 flex-col items-center", last && "flex-none")}>
-            <div className="flex w-full items-center">
-              <div className={cn("h-px flex-1", i === 0 && "invisible", steps[i - 1]?.state === "done" ? "bg-success" : "bg-border")} />
-              <motion.span
-                key={step.state}
-                initial={{ scale: 0.85 }}
-                animate={{ scale: 1 }}
-                transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                className={cn("z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2", RING[step.state])}
-                role="img"
-                aria-label={`${step.label}: ${STATE_WORD[step.state]}`}
-              >
-                <Mark step={step} index={i} />
-              </motion.span>
-              <div className={cn("h-px flex-1", last && "invisible", step.state === "done" ? "bg-success" : "bg-border")} />
-            </div>
+          <li key={step.id} className={cn("flex min-w-0 items-center gap-1.5", !last && "flex-1")}>
+            <motion.span
+              key={step.state}
+              initial={{ scale: 0.85 }}
+              animate={{ scale: 1 }}
+              transition={{ type: "spring", stiffness: 500, damping: 30 }}
+              className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border", RING[step.state])}
+              role="img"
+              aria-label={`${step.label}: ${STATE_WORD[step.state]}`}
+              title={`${step.label}: ${STATE_WORD[step.state]}`}
+            >
+              <Mark step={step} index={i} />
+            </motion.span>
             <span
               className={cn(
-                "mt-2 px-0.5 text-center text-2xs leading-tight sm:px-1 sm:text-xs",
-                step.state === "upcoming" || step.state === "skipped" ? "text-muted-foreground" : "font-medium text-foreground",
+                "truncate text-xs",
+                on ? "font-medium" : "hidden lg:inline",
+                step.state === "done" && "text-muted-foreground",
+                step.state === "upcoming" || step.state === "skipped" ? "text-muted-foreground/70" : "",
                 step.state === "waiting" && "text-warning",
                 step.state === "failed" && "text-destructive",
+                step.state === "current" && "text-foreground",
               )}
             >
               {step.label}
-              {step.state === "waiting" && <span className="mt-0.5 block text-2xs font-normal">needs you</span>}
+              {step.state === "waiting" && <span className="ml-1 font-normal">· needs you</span>}
             </span>
+            {!last && <div className={cn("h-px min-w-3 flex-1", step.state === "done" ? "bg-success/70" : "bg-border")} />}
           </li>
         );
       })}

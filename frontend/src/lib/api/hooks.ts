@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { api, type DecisionBody } from "./client";
+import { api, type DecisionBody, type Job } from "./client";
 
 export const keys = {
   jobs: ["jobs"] as const,
@@ -32,6 +32,10 @@ export function jobKeys(id: string) {
 
 export const useOverview = () =>
   useQuery({ queryKey: ["overview"], queryFn: api.overview, refetchInterval: 5000 });
+
+/** AI credit left on the OpenRouter key. Refreshed often; the server caches it for 30s. */
+export const useCredits = () =>
+  useQuery({ queryKey: ["credits"], queryFn: api.credits, refetchInterval: 30000, retry: false });
 
 export const useJobs = () =>
   useQuery({ queryKey: keys.jobs, queryFn: api.jobs.list, refetchInterval: 5000 });
@@ -64,12 +68,43 @@ export const useCandidateDetail = (id: string, candidateId: string | null) =>
     enabled: candidateId !== null,
   });
 
+/** Per-job display settings (e.g. hide names). Updates the cached job at once. */
+export function useJobSettings(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { blind_names: boolean }) => api.jobs.updateSettings(id, body),
+    onMutate: (body) => {
+      const prev = qc.getQueryData<Job>(keys.job(id));
+      if (prev) qc.setQueryData<Job>(keys.job(id), { ...prev, ...body });
+      return { prev };
+    },
+    onError: (e: Error, _b, ctx) => {
+      if (ctx?.prev) qc.setQueryData(keys.job(id), ctx.prev);
+      toast.error("Could not save the setting", { description: e.message });
+    },
+    onSuccess: (job) => qc.setQueryData(keys.job(id), job),
+  });
+}
+
 export function useStartPipeline(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.pipeline.start(id),
     onSuccess: () => jobKeys(id).forEach((k) => qc.invalidateQueries({ queryKey: k })),
     onError: (e: Error) => toast.error("Could not start the pipeline", { description: e.message }),
+  });
+}
+
+/** Score one candidate again, for a resume the AI could not score the first time. */
+export function useRescore(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (candidateId: string) => api.jobs.rescore(id, candidateId),
+    onSuccess: () => {
+      toast.success("Scoring again", { description: "This takes a minute. The page updates by itself." });
+      jobKeys(id).forEach((k) => qc.invalidateQueries({ queryKey: k }));
+    },
+    onError: (e: Error) => toast.error("Could not start scoring", { description: e.message }),
   });
 }
 

@@ -119,9 +119,20 @@ async def candidate_detail(
         if a.payload.get("candidate_id") == str(candidate_id):
             questions = a.payload.get("questions", [])
 
+    doc = (
+        await session.execute(
+            select(m.Document.filename, m.Document.file_data.is_not(None))
+            .where(m.Document.candidate_id == candidate_id)
+            .order_by(m.Document.created_at.desc())
+            .limit(1)
+        )
+    ).first()
+
     return {
         "id": candidate.id,
         "display_name": candidate.display_name,
+        "filename": doc[0] if doc else None,
+        "has_file": bool(doc and doc[1]),
         "stage": candidate.stage,
         "github_username": candidate.github_username,
         "flags": candidate.flags,

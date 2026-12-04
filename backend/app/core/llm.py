@@ -113,14 +113,19 @@ async def structured_call[M: BaseModel](
     node: str | None = None,
     job_id: uuid.UUID | None = None,
     candidate_id: uuid.UUID | None = None,
+    max_tokens: int | None = None,
     **variables: str,
 ) -> M:
     """Call a model and return a validated `schema` instance.
 
     On a schema mismatch, retries once with the validation error in the prompt.
+    `max_tokens` raises the output cap for calls with large structured answers.
     """
     system, user_tpl, version = load_prompt(prompt_name)
-    model = get_chat_model(tier).with_structured_output(schema, include_raw=True)
+    base = get_chat_model(tier)
+    if max_tokens is not None:
+        base = base.model_copy(update={"max_tokens": max_tokens})
+    model = base.with_structured_output(schema, include_raw=True)
     messages = [SystemMessage(system), HumanMessage(user_tpl.format(**variables))]
     config: RunnableConfig = {
         "callbacks": langfuse_callbacks(),

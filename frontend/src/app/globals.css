@@ -68,6 +68,18 @@
 
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
+
+  /* A brief periwinkle ring on whatever the intake copilot just changed. */
+  --animate-ai-flash: ai-flash 1.6s ease-out 2;
+
+  @keyframes ai-flash {
+    0% {
+      box-shadow: 0 0 0 2px var(--ai);
+    }
+    100% {
+      box-shadow: 0 0 0 2px transparent;
+    }
+  }
 }
 
 :root {
@@ -167,6 +179,35 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+
+  /* Thin, theme-coloured scrollbars with no arrow buttons. WebKit/Blink use the pseudo-elements
+     (which give full control); Firefox gets the standard properties. */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+    background-color: color-mix(in oklch, var(--muted-foreground) 30%, transparent);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent;
+    }
   }
 
   html {

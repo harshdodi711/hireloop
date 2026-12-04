@@ -22,6 +22,11 @@ class JobOut(BaseModel):
     description: str
     status: JobStatus
     created_at: datetime
+    blind_names: bool
+
+
+class JobSettingsIn(BaseModel):
+    blind_names: bool = Field(description="Hide candidate names in this job's screens")
 
 
 class CandidateOut(BaseModel):
@@ -191,6 +196,8 @@ class InterviewQuestionOut(BaseModel):
 class CandidateDetail(BaseModel):
     id: uuid.UUID
     display_name: str
+    filename: str | None
+    has_file: bool = Field(description="The original PDF is stored and can be opened")
     stage: CandidateStage
     github_username: str | None
     flags: list[str]

@@ -4,17 +4,17 @@ import { ArrowRight, Briefcase, CircleDollarSign, FileText, ListChecks, Plus, Se
 import Link from "next/link";
 
 import { AgentPipeline, HeroIllustration } from "@/components/hl/illustrations";
-import { ChartCard, Funnel } from "@/components/hl/charts";
+import { ChartCard } from "@/components/hl/charts";
 import { OrbitArt } from "@/components/hl/ornaments";
 import { SectionTitle } from "@/components/hl/page";
-import { StageBar } from "@/components/hl/stage-bar";
 import { Stat, StatStrip } from "@/components/hl/stats";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WaitingList } from "@/features/approvals/waiting-list";
+import { NeedsAttention } from "./panels";
 import { JobsTable } from "@/features/jobs/jobs-table";
 import { useOverview } from "@/lib/api/hooks";
-import { formatUsd, plural } from "@/lib/format";
+import { formatTokens, formatUsd, plural } from "@/lib/format";
 
 const HOW = [
   { icon: FileText, title: "Add a job and resumes", body: "Describe the role and upload PDFs. Names and contact details are masked before the AI reads anything." },
@@ -25,6 +25,33 @@ const HOW = [
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+/** Where the AI spend went, one bar per job, biggest first. */
+function SpendByJob({ jobs }: { jobs: { job_id: string; job_title: string; calls: number; tokens: number; cost_usd: number }[] }) {
+  const rows = [...jobs].sort((a, b) => b.cost_usd - a.cost_usd).slice(0, 5);
+  const peak = Math.max(0.0001, ...rows.map((r) => r.cost_usd));
+  if (rows.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">No AI usage yet.</p>;
+  return (
+    <ul className="space-y-3">
+      {rows.map((r) => (
+        <li key={r.job_id}>
+          <Link href={`/jobs/${r.job_id}`} className="group block">
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="truncate group-hover:underline">{r.job_title}</span>
+              <span className="num shrink-0 font-medium">{formatUsd(r.cost_usd)}</span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-gradient-to-r from-primary to-ai" style={{ width: `${Math.max(3, (r.cost_usd / peak) * 100)}%` }} />
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {plural(r.calls, "AI call")} · {formatTokens(r.tokens)} tokens
+            </p>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** The recruiter's home: what needs a decision first, then how hiring is going. */
@@ -43,7 +70,7 @@ export function Dashboard() {
     );
   }
 
-  const { totals, stages, cost, waiting_on_you } = data;
+  const { totals, cost, waiting_on_you } = data;
   const waiting = waiting_on_you.length;
 
   const first = waiting_on_you[0];
@@ -160,18 +187,9 @@ export function Dashboard() {
         </StatStrip>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <ChartCard title="Hiring funnel" note="all jobs">
-            <Funnel
-              steps={[
-                { label: "Resumes added", value: Object.values(stages).reduce((n, v) => n + v, 0) },
-                { label: "Scored", value: (stages.screening ?? 0) + (stages.shortlisted ?? 0) + (stages.interview ?? 0) + (stages.rejected ?? 0) },
-                { label: "Shortlisted", value: (stages.shortlisted ?? 0) + (stages.interview ?? 0) },
-                { label: "Invited", value: stages.interview ?? 0 },
-              ]}
-            />
-          </ChartCard>
-          <ChartCard title="Where candidates are">
-            <StageBar counts={stages} />
+          <NeedsAttention />
+          <ChartCard title="AI spend by job" note={formatUsd(cost.total_usd)}>
+            <SpendByJob jobs={cost.by_job} />
           </ChartCard>
         </div>
 
@@ -188,10 +206,6 @@ export function Dashboard() {
           <JobsTable limit={4} />
         </section>
 
-        <section aria-label="Your AI team">
-          <SectionTitle>Your AI team</SectionTitle>
-          <AgentPipeline />
-        </section>
       </div>
     </div>
   );

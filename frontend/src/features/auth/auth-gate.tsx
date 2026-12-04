@@ -38,6 +38,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
+  return <SessionCheck />;
+}
+
+/** Shown while the session is checked, and as the layout's Suspense fallback before the URL is known. */
+export function SessionCheck() {
   return (
     <div className="flex h-full items-center justify-center" role="status" aria-label="Checking your session">
       <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />

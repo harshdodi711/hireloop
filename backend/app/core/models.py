@@ -17,9 +17,11 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
@@ -85,6 +87,8 @@ class Job(TimestampMixin, Base):
     description: Mapped[str] = mapped_column(Text)
     status: Mapped[JobStatus] = mapped_column(_pg_enum(JobStatus), default=JobStatus.DRAFT)
     thread_id: Mapped[str | None] = mapped_column(String(100), unique=True)
+    # Show candidates as "Candidate 01…" in this job's screens. Models never see names either way.
+    blind_names: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     candidates: Mapped[list["Candidate"]] = relationship(back_populates="job")
 
@@ -96,6 +100,10 @@ class Rubric(TimestampMixin, Base):
     job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"))
     criteria: Mapped[list[Any]]  # [{name, description, weight, must_have}]
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when HR built and locked the rubric at intake (JobRequisitionRubric). A locked
+    # rubric is immutable: screening uses it as is and skips the draft/approve steps.
+    spec: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    version: Mapped[str | None] = mapped_column(String(20))
 
 
 class Candidate(TimestampMixin, Base):
@@ -126,6 +134,9 @@ class Document(TimestampMixin, Base):
     raw_text: Mapped[str] = mapped_column(Text)  # original, for the recruiter UI only
     redacted_text: Mapped[str] = mapped_column(Text)  # what models see
     page_count: Mapped[int] = mapped_column(Integer)
+    # The original upload, for the recruiter's "view PDF". Deferred: never loaded unless asked.
+    file_data: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    content_type: Mapped[str | None] = mapped_column(String(100))
 
     candidate: Mapped[Candidate] = relationship(back_populates="documents")
     chunks: Mapped[list["Chunk"]] = relationship(back_populates="document")

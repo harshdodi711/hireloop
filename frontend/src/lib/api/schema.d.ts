@@ -21,6 +21,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake/parse-jd": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Jd
+         * @description A .pdf / .docx / .md / .txt job description, as clean Markdown.
+         */
+        post: operations["parse_jd_intake_parse_jd_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake/turn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Intake Turn
+         * @description One copilot turn: returns the full updated rubric, a reply, questions and quick replies.
+         */
+        post: operations["intake_turn_intake_turn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate
+         * @description Pre-flight checks and the compiled criteria, without saving anything.
+         */
+        post: operations["validate_intake_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake/deploy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deploy
+         * @description Validate, then create the job with its rubric locked as an immutable v1.0.
+         */
+        post: operations["deploy_intake_deploy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Templates
+         * @description Past rubrics that can be cloned into a new job.
+         */
+        get: operations["templates_intake_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/intake/jobs/{job_id}/rubric": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Rubric
+         * @description The locked intake rubric of a job.
+         */
+        get: operations["job_rubric_intake_jobs__job_id__rubric_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs": {
         parameters: {
             query?: never;
@@ -54,6 +208,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Settings
+         * @description Per-job display settings. Does not touch the locked rubric or any score.
+         */
+        patch: operations["update_settings_jobs__job_id__settings_patch"];
         trace?: never;
     };
     "/jobs/{job_id}/resumes": {
@@ -102,6 +276,46 @@ export interface paths {
          * @description Scores with quotes, the redacted resume, GitHub profile and interview questions.
          */
         get: operations["candidate_detail_jobs__job_id__candidates__candidate_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/candidates/{candidate_id}/rescore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rescore Candidate
+         * @description Try scoring one candidate again (for a resume the AI could not score the first time).
+         */
+        post: operations["rescore_candidate_jobs__job_id__candidates__candidate_id__rescore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/candidates/{candidate_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Candidate Resume File
+         * @description The original resume file, shown inline. It has the candidate's name and contacts.
+         */
+        get: operations["candidate_resume_file_jobs__job_id__candidates__candidate_id__resume_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -304,6 +518,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/overview/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Credits
+         * @description AI credit left on the OpenRouter key: the copilot and screening spend it.
+         */
+        get: operations["credits_overview_credits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -339,6 +573,11 @@ export interface components {
          * @enum {string}
          */
         ApprovalStatus: "pending" | "approved" | "rejected";
+        /** Body_parse_jd_intake_parse_jd_post */
+        Body_parse_jd_intake_parse_jd_post: {
+            /** File */
+            file: string;
+        };
         /** Body_upload_resumes_jobs__job_id__resumes_post */
         Body_upload_resumes_jobs__job_id__resumes_post: {
             /** Files */
@@ -353,6 +592,13 @@ export interface components {
             id: string;
             /** Display Name */
             display_name: string;
+            /** Filename */
+            filename: string | null;
+            /**
+             * Has File
+             * @description The original PDF is stored and can be opened
+             */
+            has_file: boolean;
             stage: components["schemas"]["CandidateStage"];
             /** Github Username */
             github_username: string | null;
@@ -421,6 +667,34 @@ export interface components {
              */
             candidate_id: string;
         };
+        /** CategoryWeights */
+        CategoryWeights: {
+            /**
+             * Technical
+             * @description Percent for technical skills
+             */
+            technical: number;
+            /**
+             * Domain
+             * @description Percent for domain experience
+             */
+            domain: number;
+            /**
+             * Impact
+             * @description Percent for impact and scope
+             */
+            impact: number;
+        };
+        /** ChatMessage */
+        ChatMessage: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
+        };
         /** ChunkOut */
         ChunkOut: {
             /**
@@ -435,6 +709,47 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** Controls */
+        Controls: {
+            /** Shortlist Size */
+            shortlist_size: number;
+            /**
+             * Min Score
+             * @description Minimum overall score, 0-100, to be suggested
+             */
+            min_score: number;
+            /** Blind Redaction */
+            blind_redaction: boolean;
+            /**
+             * Missing Info
+             * @enum {string}
+             */
+            missing_info: "clarify" | "penalize";
+        };
+        /** CreditsOut */
+        CreditsOut: {
+            /** Available */
+            available: boolean;
+            /** Remaining Usd */
+            remaining_usd: number | null;
+            /** Limit Usd */
+            limit_usd: number | null;
+            /** Used Usd */
+            used_usd: number | null;
+            /** Key Remaining Usd */
+            key_remaining_usd?: number | null;
+            /** Account Remaining Usd */
+            account_remaining_usd?: number | null;
+            /**
+             * Account Empty
+             * @default false
+             */
+            account_empty: boolean;
+            /** Low */
+            low: boolean;
+            /** Error */
+            error?: string | null;
+        };
         /** CriterionIn */
         CriterionIn: {
             /** Name */
@@ -448,6 +763,20 @@ export interface components {
              * @default false
              */
             must_have: boolean;
+        };
+        /** CustomCriterion */
+        CustomCriterion: {
+            /** Name */
+            name: string;
+            /**
+             * Weight
+             * @description Percent of the total score
+             */
+            weight: number;
+            /** Verification Criteria */
+            verification_criteria: string;
+            /** Inferred */
+            inferred: boolean;
         };
         /**
          * DecisionIn
@@ -477,6 +806,36 @@ export interface components {
             candidate_ids?: string[] | null;
             /** Outreach */
             outreach?: components["schemas"]["OutreachDecision"][] | null;
+        };
+        /** DeployIn */
+        DeployIn: {
+            rubric: components["schemas"]["JobRequisitionRubric"];
+            /** Source */
+            source?: string | null;
+        };
+        /** DeployOut */
+        DeployOut: {
+            job: components["schemas"]["JobOut"];
+            /**
+             * Rubric Id
+             * Format: uuid
+             */
+            rubric_id: string;
+            /** Version */
+            version: string;
+            /** Criteria */
+            criteria: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** DeployRejected */
+        DeployRejected: {
+            /** Error */
+            error: string;
+            /** Detail */
+            detail: string;
+            /** Issues */
+            issues: components["schemas"]["Issue"][];
         };
         /** EvalReport */
         EvalReport: {
@@ -519,6 +878,15 @@ export interface components {
             chunk_id: string;
             /** Quote */
             quote: string;
+        };
+        /** Flag */
+        Flag: {
+            /** Label */
+            label: string;
+            /** Detail */
+            detail: string;
+            /** Inferred */
+            inferred: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -567,6 +935,21 @@ export interface components {
             /** Why */
             why: string;
         };
+        /** Issue */
+        Issue: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "weights" | "criteria" | "experience" | "locations" | "title";
+            /**
+             * Tab
+             * @description Wizard tab (1-4) where the problem is fixed
+             */
+            tab: number;
+            /** Message */
+            message: string;
+        };
         /** JobCost */
         JobCost: {
             /**
@@ -612,6 +995,39 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Blind Names */
+            blind_names: boolean;
+        };
+        /** JobRequisitionRubric */
+        JobRequisitionRubric: {
+            role: components["schemas"]["RoleBasics"];
+            /** Knockouts */
+            knockouts: components["schemas"]["Knockout"][];
+            weights: components["schemas"]["CategoryWeights"];
+            /** Must Have */
+            must_have: components["schemas"]["Skill"][];
+            /** Nice To Have */
+            nice_to_have: components["schemas"]["Skill"][];
+            /** Custom Criteria */
+            custom_criteria: components["schemas"]["CustomCriterion"][];
+            /** Green Flags */
+            green_flags: components["schemas"]["Flag"][];
+            /** Red Flags */
+            red_flags: components["schemas"]["Flag"][];
+            controls: components["schemas"]["Controls"];
+            /**
+             * Suggested
+             * @description Scalar fields you inferred, e.g. role.seniority
+             */
+            suggested: string[];
+        };
+        /** JobSettingsIn */
+        JobSettingsIn: {
+            /**
+             * Blind Names
+             * @description Hide candidate names in this job's screens
+             */
+            blind_names: boolean;
         };
         /**
          * JobStatus
@@ -635,6 +1051,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Blind Names */
+            blind_names: boolean;
             /** Candidates Total */
             candidates_total: number;
             /** Candidates Scored */
@@ -642,6 +1060,71 @@ export interface components {
             /** Candidates Needs Review */
             candidates_needs_review: number;
             waiting_on?: components["schemas"]["ApprovalKind"] | null;
+        };
+        /** Knockout */
+        Knockout: {
+            /**
+             * Id
+             * @description work_authorization, min_experience, credentials, or custom-<slug>
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Rule
+             * @description The pass/fail rule in plain English
+             */
+            rule: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Custom */
+            custom: boolean;
+            /**
+             * Inferred
+             * @description True if you assumed it rather than read it
+             */
+            inferred: boolean;
+        };
+        /** LockedRubric */
+        LockedRubric: {
+            /**
+             * Rubric Id
+             * Format: uuid
+             */
+            rubric_id: string;
+            /** Version */
+            version: string;
+            /** Locked At */
+            locked_at: string | null;
+            /**
+             * Structured
+             * @description False for older jobs whose flat criteria were converted
+             */
+            structured: boolean;
+            /**
+             * Description
+             * @description The job description or notes the rubric was built from
+             */
+            description: string;
+            rubric: components["schemas"]["JobRequisitionRubric"];
+            /** Criteria */
+            criteria: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** LoginIn */
+        LoginIn: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /** MeOut */
+        MeOut: {
+            /** Email */
+            email: string;
+            /** Auth Enabled */
+            auth_enabled: boolean;
         };
         /** Metric */
         Metric: {
@@ -743,6 +1226,13 @@ export interface components {
             /** Needs Review */
             needs_review: number;
         };
+        /** ParsedJD */
+        ParsedJD: {
+            /** Filename */
+            filename: string;
+            /** Markdown */
+            markdown: string;
+        };
         /** PipelineStatus */
         PipelineStatus: {
             /**
@@ -805,6 +1295,56 @@ export interface components {
             /** Needs Review */
             needs_review: components["schemas"]["NeedsReview"][];
         };
+        /** RoleBasics */
+        RoleBasics: {
+            /** Title */
+            title: string;
+            /**
+             * Seniority
+             * @enum {string}
+             */
+            seniority: "intern" | "junior" | "mid" | "senior" | "staff" | "principal" | "lead" | "manager" | "director";
+            /**
+             * Summary
+             * @description Two or three sentences on what the role does
+             */
+            summary: string;
+            /**
+             * Experience Min
+             * @description Minimum years of relevant experience
+             */
+            experience_min: number;
+            /**
+             * Experience Max
+             * @description Maximum years, or null for no upper limit
+             */
+            experience_max: number | null;
+            /**
+             * Work Model
+             * @enum {string}
+             */
+            work_model: "remote" | "hybrid" | "onsite";
+            /**
+             * Hybrid Days
+             * @description Office days per week when hybrid, else null
+             */
+            hybrid_days: number | null;
+            /**
+             * Locations
+             * @description Allowed cities or regions
+             */
+            locations: string[];
+            /**
+             * Max Notice Days
+             * @description Longest acceptable notice period, or null
+             */
+            max_notice_days: number | null;
+            /**
+             * Compensation
+             * @description Compensation band as written, or empty
+             */
+            compensation: string;
+        };
         /** SearchHitOut */
         SearchHitOut: {
             /**
@@ -830,6 +1370,94 @@ export interface components {
             /** Keyword Rank */
             keyword_rank: number | null;
         };
+        /** SessionOut */
+        SessionOut: {
+            /** Email */
+            email: string;
+            /** Token */
+            token: string;
+            /** Expires At */
+            expires_at: number;
+        };
+        /** Skill */
+        Skill: {
+            /** Name */
+            name: string;
+            /**
+             * Equivalents
+             * @description Other names that count as the same skill
+             */
+            equivalents: string[];
+            /**
+             * Verification Criteria
+             * @description What counts as real, hands-on use rather than a keyword mention
+             */
+            verification_criteria: string;
+            /** Inferred */
+            inferred: boolean;
+        };
+        /** Template */
+        Template: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Version */
+            version: string | null;
+            /**
+             * Structured
+             * @description False for older jobs converted from flat criteria
+             */
+            structured: boolean;
+            rubric: components["schemas"]["JobRequisitionRubric"];
+        };
+        /** TurnIn */
+        TurnIn: {
+            /** Message */
+            message: string;
+            /** @description The rubric as it stands now; omit on the first turn */
+            rubric?: components["schemas"]["JobRequisitionRubric"] | null;
+            /** History */
+            history?: components["schemas"]["ChatMessage"][];
+            /**
+             * Source
+             * @description JD markdown or pasted notes
+             */
+            source?: string | null;
+        };
+        /** TurnResult */
+        TurnResult: {
+            /** Message */
+            message: string;
+            /** Questions */
+            questions: string[];
+            /** Quick Replies */
+            quick_replies: string[];
+            rubric: components["schemas"]["JobRequisitionRubric"];
+            /**
+             * Changed
+             * @description Top-level rubric sections this turn changed
+             */
+            changed: string[];
+            /**
+             * Cost Usd
+             * @description Estimated AI cost of this turn
+             */
+            cost_usd: number | null;
+            /**
+             * Issues
+             * @description Pre-flight problems that would block deploy
+             */
+            issues: components["schemas"]["Issue"][];
+        };
         /** UsageBucket */
         UsageBucket: {
             /** Calls */
@@ -854,6 +1482,20 @@ export interface components {
             unpriced_models: string[];
             /** Langfuse Enabled */
             langfuse_enabled: boolean;
+        };
+        /** ValidateOut */
+        ValidateOut: {
+            /** Issues */
+            issues: components["schemas"]["Issue"][];
+            /** Total Weight */
+            total_weight: number;
+            /**
+             * Criteria
+             * @description What screening will score on
+             */
+            criteria: {
+                [key: string]: unknown;
+            }[];
         };
         /** ValidationError */
         ValidationError: {
@@ -916,6 +1558,242 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    login_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    parse_jd_intake_parse_jd_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_parse_jd_intake_parse_jd_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParsedJD"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    intake_turn_intake_turn_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TurnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TurnResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_intake_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRequisitionRubric"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValidateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deploy_intake_deploy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeployIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployOut"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployRejected"];
+                };
+            };
+        };
+    };
+    templates_intake_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"][];
+                };
+            };
+        };
+    };
+    job_rubric_intake_jobs__job_id__rubric_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LockedRubric"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -983,6 +1861,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_settings_jobs__job_id__settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobSettingsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1089,6 +2002,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rescore_candidate_jobs__job_id__candidates__candidate_id__rescore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidate_resume_file_jobs__job_id__candidates__candidate_id__resume_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */
@@ -1393,6 +2372,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OverviewOut"];
+                };
+            };
+        };
+    };
+    credits_overview_credits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditsOut"];
                 };
             };
         };

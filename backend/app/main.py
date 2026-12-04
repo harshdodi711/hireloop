@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.agents.runtime import open_graph
-from app.api.routes import auth, evals, health, jobs, overview, pipeline, search
+from app.api.routes import auth, evals, health, intake, jobs, overview, pipeline, search
 from app.config import get_settings
 from app.core.auth import require_user
 from app.core.db import get_engine
@@ -56,7 +56,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth.router)
-    for module in (jobs, pipeline, search, evals, overview):
+    for module in (intake, jobs, pipeline, search, evals, overview):
         app.include_router(module.router, dependencies=[Depends(require_user)])
     return app
 

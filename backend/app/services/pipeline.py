@@ -234,3 +234,50 @@ async def get_ranking(session: AsyncSession, job_id: uuid.UUID) -> dict[str, Any
         if c.stage == m.CandidateStage.NEEDS_REVIEW
     ]
     return {"criteria": rubric.criteria, "ranking": out, "needs_review": needs_review}
+
+
+_rescoring: set[uuid.UUID] = set()
+_rescore_tasks: set["asyncio.Task[None]"] = set()
+
+
+async def rescore_candidate(
+    session: AsyncSession, job_id: uuid.UUID, candidate_id: uuid.UUID
+) -> None:
+    """Score one candidate again against the approved rubric, in the background.
+
+    Used for a resume the AI could not score. It does not touch the shortlist or any approval:
+    the candidate simply gets scores (or goes back to needs_review) and the ranking follows.
+    """
+    from app.agents import nodes  # local import: nodes imports the job services
+
+    await jobs_svc.get_job(session, job_id)
+    candidate = await session.get(m.Candidate, candidate_id)
+    if candidate is None or candidate.job_id != job_id:
+        raise NotFoundError(f"candidate {candidate_id} not found")
+    rubric = await session.scalar(
+        select(m.Rubric)
+        .where(m.Rubric.job_id == job_id, m.Rubric.approved_at.is_not(None))
+        .order_by(m.Rubric.approved_at.desc())
+        .limit(1)
+    )
+    if rubric is None:
+        raise ConflictError(
+            "the criteria are not approved yet, so there is nothing to score against"
+        )
+    if candidate_id in _rescoring:
+        raise ConflictError("this candidate is already being scored")
+
+    _rescoring.add(candidate_id)
+    payload = {"job_id": str(job_id), "candidate_id": str(candidate_id), "rubric": rubric.criteria}
+
+    async def run() -> None:
+        try:
+            await nodes.screen_candidate(payload)
+        except Exception:
+            log.exception("rescore_failed", candidate_id=str(candidate_id))
+        finally:
+            _rescoring.discard(candidate_id)
+
+    task = asyncio.create_task(run(), name=f"rescore-{candidate_id}")
+    _rescore_tasks.add(task)
+    task.add_done_callback(_rescore_tasks.discard)

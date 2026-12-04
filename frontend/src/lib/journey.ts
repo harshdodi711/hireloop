@@ -58,10 +58,9 @@ export function deriveJourney(input: JourneyInput): { steps: JourneyStep[]; next
   const emailsDone = has(ms, "outreach_decided");
 
   const steps: JourneyStep[] = [
-    { id: "resumes", label: "Add resumes", state: total > 0 ? "done" : "current" },
     {
       id: "criteria",
-      label: "Review criteria",
+      label: "Lock criteria",
       state: criteriaDone
         ? "done"
         : phase === "rubric_approval"
@@ -70,6 +69,7 @@ export function deriveJourney(input: JourneyInput): { steps: JourneyStep[]; next
             ? "current"
             : "upcoming",
     },
+    { id: "resumes", label: "Add resumes", state: total > 0 ? "done" : "current" },
     {
       id: "scoring",
       label: "AI scores candidates",
@@ -121,12 +121,14 @@ function nextStep(
         ? {
             tone: "idle",
             title: "This job has no resumes yet",
-            body: "Create a new job and upload the resumes to screen.",
+            body: "Upload the resumes below. Screening starts as soon as they are in.",
           }
         : {
             tone: "idle",
             title: `Ready to screen ${total} candidate${total === 1 ? "" : "s"}`,
-            body: "The AI will first draft the criteria it scores people on, then stop and ask you to approve them. Nobody is scored before you do.",
+            body: has(ms, "rubric_approved")
+              ? "Every resume is graded against the rubric you locked at intake."
+              : "The AI will first draft the criteria it scores people on, then stop and ask you to approve them. Nobody is scored before you do.",
             action: { label: "Start screening", kind: "start" },
           };
     case "rubric_draft":

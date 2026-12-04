@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 
-import { AuthGate } from "@/features/auth/auth-gate";
+import { AuthGate, SessionCheck } from "@/features/auth/auth-gate";
 
 import "./globals.css";
 import { Providers } from "./providers";
@@ -19,7 +20,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full`} suppressHydrationWarning>
       <body className="h-full">
         <Providers>
-          <AuthGate>{children}</AuthGate>
+          {/* AuthGate reads the URL, which a dynamic route (e.g. /jobs/[id]) only knows at request time. */}
+          <Suspense fallback={<SessionCheck />}>
+            <AuthGate>{children}</AuthGate>
+          </Suspense>
         </Providers>
       </body>
     </html>

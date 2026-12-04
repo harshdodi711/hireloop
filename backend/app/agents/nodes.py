@@ -26,7 +26,7 @@ from app.agents.scoring import (
     normalise_screening,
     rank_candidates,
 )
-from app.agents.state import PipelineState, RubricDraft, ScreeningResult
+from app.agents.state import SCORE_MAX, PipelineState, RubricDraft, ScreeningResult
 from app.config import get_settings
 from app.core import llm
 from app.core import models as m
@@ -63,9 +63,32 @@ def _audit(actor: str, action: str, target: str, **detail: Any) -> m.AuditLog:
 # ---------- rubric ----------
 
 
+async def _locked_rubric(s: AsyncSession, job_id: uuid.UUID) -> m.Rubric | None:
+    return await s.scalar(
+        select(m.Rubric)
+        .where(
+            m.Rubric.job_id == job_id,
+            m.Rubric.spec.is_not(None),
+            m.Rubric.approved_at.is_not(None),
+        )
+        .order_by(m.Rubric.created_at.desc())
+        .limit(1)
+    )
+
+
 async def draft_rubric(state: PipelineState) -> dict[str, Any]:
     job_id = uuid.UUID(state["job_id"])
     async with session_scope() as s:
+        locked = await _locked_rubric(s, job_id)
+        if locked is not None:
+            # HR built and locked this rubric at intake: score against it exactly as saved.
+            return {
+                "rubric_id": str(locked.id),
+                "rubric": locked.criteria,
+                "approved": True,
+                "locked": True,
+                "controls": dict((locked.spec or {}).get("controls") or {}),
+            }
         job = await jobs_svc.get_job(s, job_id)
         draft = await llm.structured_call(
             RubricDraft,
@@ -98,6 +121,8 @@ async def draft_rubric(state: PipelineState) -> dict[str, Any]:
 
 async def approve_rubric(state: PipelineState) -> dict[str, Any]:
     """Pause until the recruiter approves, edits or rejects the rubric."""
+    if state.get("locked"):
+        return await _start_screening(uuid.UUID(state["job_id"]), state["rubric"])
     decision: dict[str, Any] = interrupt(
         {
             "kind": "rubric",
@@ -130,6 +155,24 @@ async def approve_rubric(state: PipelineState) -> dict[str, Any]:
 
         rubric.criteria = criteria
         rubric.approved_at = now
+        job = await jobs_svc.get_job(s, job_id)
+        job.status = m.JobStatus.RUNNING
+        ids = await s.scalars(
+            select(m.Candidate.id)
+            .where(m.Candidate.job_id == job_id)
+            .order_by(m.Candidate.created_at, m.Candidate.id)
+        )
+        return {
+            "approved": True,
+            "rubric": criteria,
+            "candidate_ids": [str(i) for i in ids.all()],
+            "feedback": "",
+        }
+
+
+async def _start_screening(job_id: uuid.UUID, criteria: list[dict[str, Any]]) -> dict[str, Any]:
+    """A locked rubric needs no approval: mark the job running and fan out screening."""
+    async with session_scope() as s:
         job = await jobs_svc.get_job(s, job_id)
         job.status = m.JobStatus.RUNNING
         ids = await s.scalars(
@@ -348,7 +391,10 @@ async def screen_candidate(payload: dict[str, Any]) -> dict[str, Any]:
 async def rank(state: PipelineState) -> dict[str, Any]:
     """Rank in code, then queue the shortlist for the recruiter's approval."""
     job_id = uuid.UUID(state["job_id"])
-    size = get_settings().shortlist_size
+    controls = state.get("controls") or {}
+    size = int(controls.get("shortlist_size") or get_settings().shortlist_size)
+    # Intake's minimum score is a percentage of the 0-5 scale.
+    min_score = float(controls.get("min_score") or 0) / 100 * SCORE_MAX
     screened = [uuid.UUID(c) for c in state.get("screened", [])]
     scores: dict[str, dict[str, float]] = {}
     async with session_scope() as s:
@@ -377,7 +423,11 @@ async def rank(state: PipelineState) -> dict[str, Any]:
             {**r, "display_name": names[uuid.UUID(r["candidate_id"])]}
             for r in ranking[: max(size * 2, 10)]
         ]
-        suggested = [r["candidate_id"] for r in ranking if not r["must_have_gaps"]][:size]
+        suggested = [
+            r["candidate_id"]
+            for r in ranking
+            if not r["must_have_gaps"] and float(r["score"]) >= min_score
+        ][:size]
         payload = {"candidates": top, "suggested": suggested}
 
         # Idempotent: a re-run after a crash refreshes the open proposal instead of adding one.

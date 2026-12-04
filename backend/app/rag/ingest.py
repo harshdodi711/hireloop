@@ -14,6 +14,8 @@ from app.rag.chunk import chunk_resume
 from app.rag.parse import parse_pdf
 from app.rag.redact import redact_lines
 
+PDF_TYPE = "application/pdf"
+
 
 @dataclass(frozen=True)
 class IngestResult:
@@ -33,6 +35,12 @@ async def ingest_resume(
     )
     if existing:
         log.info("resume_already_ingested", filename=filename, document_id=str(existing.id))
+        if await session.scalar(
+            select(Document.file_data.is_(None)).where(Document.id == existing.id)
+        ):
+            # Uploaded before files were kept: store it now that we have it again.
+            existing.file_data = data
+            existing.content_type = PDF_TYPE
         candidate = await session.get(Candidate, existing.candidate_id)
         return IngestResult(
             existing.candidate_id,
@@ -64,6 +72,8 @@ async def ingest_resume(
         raw_text=parsed.text,
         redacted_text=redacted.text,
         page_count=parsed.page_count,
+        file_data=data,
+        content_type=PDF_TYPE,
     )
     session.add(document)
     await session.flush()

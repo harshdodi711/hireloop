@@ -66,6 +66,8 @@ class PipelineState(TypedDict, total=False):
     rubric_id: str
     rubric: list[dict[str, Any]]  # approved or pending criteria
     feedback: str  # recruiter notes when a rubric is rejected
+    locked: bool  # the rubric was locked at intake: no draft, no approval pause
+    controls: dict[str, Any]  # intake execution controls (shortlist size, min score)
     approved: bool
     candidate_ids: list[str]
     # Parallel screening branches append here; the reducer merges them.

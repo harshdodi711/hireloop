@@ -16,7 +16,7 @@ const STYLE: Record<NextTone, string> = {
 };
 
 function ToneIcon({ tone }: { tone: NextTone }) {
-  const base = "size-5 shrink-0";
+  const base = "size-4 shrink-0";
   switch (tone) {
     case "working":
       return <Loader2 className={cn(base, "animate-spin text-ai")} aria-hidden />;
@@ -41,7 +41,7 @@ const KICKER: Record<NextTone, string> = {
 
 /**
  * The one place that says, in plain words, what is happening and what to do about it.
- * Every job page leads with this.
+ * A slim banner: loud only when it needs you, quiet otherwise.
  */
 export function NextStep({
   tone,
@@ -54,26 +54,30 @@ export function NextStep({
   body: string;
   action?: ReactNode;
 }) {
+  const loud = tone === "you" || tone === "failed";
   return (
-    <section className={cn("rounded-xl border p-4 transition-colors sm:p-5", STYLE[tone])} aria-live="polite">
+    <section
+      className={cn("rounded-lg border px-3.5 py-2.5 transition-colors", STYLE[tone], loud && "py-3")}
+      aria-live="polite"
+    >
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={`${tone}:${title}`}
-          initial={{ opacity: 0, y: 4 }}
+          initial={{ opacity: 0, y: 3 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
-          className="flex items-start gap-3"
+          className="flex items-center gap-3"
         >
-          <div className="mt-0.5">
-            <ToneIcon tone={tone} />
-          </div>
+          <ToneIcon tone={tone} />
           <div className="min-w-0 flex-1">
-            <p className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">{KICKER[tone]}</p>
-            <h2 className="mt-0.5 text-lg font-semibold tracking-tight">{title}</h2>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{body}</p>
+            <p className="truncate text-sm leading-snug" title={`${title}. ${body}`}>
+              <span className="font-semibold">{title}</span>
+              <span className="sr-only"> ({KICKER[tone]})</span>
+              <span className="hidden text-muted-foreground sm:inline"> · {body}</span>
+            </p>
           </div>
-          {action && <div className="shrink-0 self-center">{action}</div>}
+          {action && <div className="shrink-0">{action}</div>}
         </motion.div>
       </AnimatePresence>
     </section>

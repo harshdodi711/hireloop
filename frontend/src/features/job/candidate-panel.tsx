@@ -11,6 +11,7 @@ import { useCandidateDetail } from "@/lib/api/hooks";
 
 import { useCandidateLabel } from "./candidate-names";
 import { EvidenceTab, GithubTab, QuestionsTab, ResumeTab, ScoreSummary } from "./evidence";
+import { ResumeFileButton } from "./resume-file";
 
 type PanelTab = "evidence" | "resume" | "github" | "interview";
 
@@ -51,10 +52,11 @@ function PanelBody({ jobId, candidateId }: { jobId: string; candidateId: string 
       <header className="space-y-3">
         <div className="flex items-center gap-3">
           <Avatar label={label(candidateId)} className="size-11 text-sm" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h2 className="truncate text-lg font-semibold tracking-tight">{label(candidateId)}</h2>
             <StageBadge stage={detail.stage} />
           </div>
+          <ResumeFileButton jobId={jobId} candidateId={candidateId} filename={detail.filename} hasFile={detail.has_file} />
         </div>
         {detail.flags.includes("hidden_text_removed") && (
           <p className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-xs text-warning">
