@@ -69,6 +69,9 @@ class Settings(BaseSettings):
 
     # Critic and shortlist
     critic_max_retries: int = 2  # re-screens after the critic rejects, before needs_review
+    # The second, strong-model check that each quote supports its score. Off = one model call per
+    # candidate (quotes are still verified against the resume in code). Faster, a little less strict.
+    critic_llm_judge: bool = True
     shortlist_size: int = 5
 
     # Tools. GitHub enrichment only runs with a token (anonymous limits are 60 requests/hour).

@@ -285,9 +285,11 @@ async def _screen_once(
                 feedback=feedback,
             )
             rows = normalise_screening(result, criteria, texts)
-            issues = evidence_issues(rows) or await judge_support(
-                s, job_id=job_id, candidate_id=candidate_id, criteria=criteria, rows=rows
-            )
+            issues = evidence_issues(rows)
+            if not issues and settings.critic_llm_judge:
+                issues = await judge_support(
+                    s, job_id=job_id, candidate_id=candidate_id, criteria=criteria, rows=rows
+                )
             if not issues:
                 break
             log.info(
