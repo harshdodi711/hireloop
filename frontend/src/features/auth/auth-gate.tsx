@@ -16,14 +16,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const onLogin = pathname === "/login";
-  const me = useQuery({ queryKey: ["me"], queryFn: api.auth.me, retry: false, enabled: !onLogin });
+  const me = useQuery({ queryKey: ["me"], queryFn: api.auth.me, retry: false });
   const signedOut = me.error instanceof ApiError && me.error.status === 401;
 
   useEffect(() => {
     if (signedOut && !onLogin) router.replace("/login");
-  }, [signedOut, onLogin, router]);
+    // Already signed in: the login page has nothing to offer, so go home.
+    if (me.isSuccess && onLogin) router.replace("/");
+  }, [signedOut, me.isSuccess, onLogin, router]);
 
-  if (onLogin) return <>{children}</>;
+  // The login form shows while the session is unknown or signed out; never to a signed-in user.
+  if (onLogin) return me.isSuccess || me.isPending ? <SessionCheck /> : <>{children}</>;
   if (me.isSuccess) {
     return (
       <AppShell email={me.data.email} canSignOut={me.data.auth_enabled}>

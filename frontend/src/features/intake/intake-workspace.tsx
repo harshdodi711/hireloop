@@ -39,7 +39,10 @@ function loadDraft(): Draft {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return EMPTY;
     const d = JSON.parse(raw) as Draft;
-    return d.phase === "deployed" ? EMPTY : { ...EMPTY, ...d };
+    // A draft with no rubric is a first AI request that never finished (failed or reloaded
+    // mid-request). There is nothing to resume, so start over rather than show a dead skeleton.
+    if (d.phase === "deployed" || (d.phase === "workspace" && !d.rubric)) return EMPTY;
+    return { ...EMPTY, ...d };
   } catch {
     return EMPTY;
   }
@@ -116,6 +119,12 @@ export function IntakeWorkspace() {
       if (first) setChatOpen(true); // show the clarifying questions right away
       else flash(res.changed);
     } catch (e) {
+      if (base.rubric === null) {
+        // The first request failed: nothing to edit yet, so go back to the start with the reason.
+        setDraft(EMPTY);
+        toast.error(`Could not draft the rubric: ${(e as Error).message}`);
+        return;
+      }
       setDraft((d) => ({
         ...d,
         messages: [...withUser, { role: "assistant", content: `I could not update the rubric: ${(e as Error).message}`, error: true }],

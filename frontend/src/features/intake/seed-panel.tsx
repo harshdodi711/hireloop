@@ -72,7 +72,9 @@ export function SeedPanel({
       setParsing(true);
       try {
         const parsed = await api.intake.parseJd(file);
-        onSeed(parsed.markdown, `Job description: ${parsed.filename}`);
+        if (parsed.markdown.length > MAX_JD_CHARS)
+          toast.info(`Long file: the copilot reads the first ${MAX_JD_CHARS.toLocaleString()} characters.`);
+        onSeed(parsed.markdown.slice(0, MAX_JD_CHARS), `Job description: ${parsed.filename}`);
       } catch (e) {
         toast.error("Could not read the file", {
           description: (e as Error).message,
@@ -143,6 +145,7 @@ export function SeedPanel({
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
+              maxLength={MAX_JD_CHARS}
               placeholder={
                 "Paste a JD, a Slack message from the hiring manager, or rough bullet points.\nYou can also drop a PDF or DOCX anywhere on this box."
               }
@@ -152,6 +155,11 @@ export function SeedPanel({
             />
           )}
 
+          {text.length >= MAX_JD_CHARS * 0.7 && (
+            <p className={cn("num px-4 pb-1 text-right text-2xs sm:px-5", text.length >= MAX_JD_CHARS ? "text-destructive" : "text-muted-foreground")}>
+              {text.length.toLocaleString()} / {MAX_JD_CHARS.toLocaleString()} characters
+            </p>
+          )}
           <div
             className="flex flex-wrap gap-1.5 px-4 pb-3 sm:px-5"
             aria-label="Helpful to include"
@@ -287,6 +295,9 @@ export function SeedPanel({
 }
 
 /** What makes a strong first draft. Lights up as the notes mention it, so gaps are obvious before spending credit. */
+/** Most job-description text the copilot reads; the server trims at the same size. */
+const MAX_JD_CHARS = 8000;
+
 const HINTS: { label: string; test: RegExp }[] = [
   {
     label: "Title & level",

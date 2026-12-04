@@ -16,6 +16,8 @@ export interface ChatMsg {
   cost?: number | null;
 }
 
+/** Longest message the copilot reads; the server trims at the same size. */
+const MAX_MESSAGE_CHARS = 4000;
 const MAX_INPUT_PX = 160;
 
 export function Copilot({
@@ -166,6 +168,7 @@ export function Copilot({
             ref={input}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            maxLength={MAX_MESSAGE_CHARS}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -182,6 +185,11 @@ export function Copilot({
             <ArrowUp />
           </Button>
         </form>
+        {draft.length >= MAX_MESSAGE_CHARS * 0.8 && (
+          <p className={cn("num px-1 text-right text-2xs", draft.length >= MAX_MESSAGE_CHARS ? "text-destructive" : "text-muted-foreground")}>
+            {draft.length.toLocaleString()} / {MAX_MESSAGE_CHARS.toLocaleString()}
+          </p>
+        )}
         <p className={cn("flex items-center gap-1 px-1 text-2xs", outOfCredit ? "text-destructive" : "text-muted-foreground")}>
           <Coins className="size-3" aria-hidden />
           {outOfCredit

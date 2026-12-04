@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,11 +18,23 @@ async def overview(session: AsyncSession = Depends(get_session)) -> OverviewOut:
     return OverviewOut.model_validate(await insight.overview(session))
 
 
+class FeatureSpend(BaseModel):
+    feature: str
+    label: str
+    calls: int
+    cost_usd: float
+
+
 class CreditsOut(BaseModel):
     available: bool
     remaining_usd: float | None
     limit_usd: float | None
     used_usd: float | None
+    used_today_usd: float | None = None
+    used_week_usd: float | None = None
+    used_month_usd: float | None = None
+    breakdown: list[FeatureSpend] = []
+    tracked_since: datetime | None = None
     key_remaining_usd: float | None = None
     account_remaining_usd: float | None = None
     account_empty: bool = False
@@ -29,6 +43,7 @@ class CreditsOut(BaseModel):
 
 
 @router.get("/credits", response_model=CreditsOut)
-async def credits() -> CreditsOut:
-    """AI credit left on the OpenRouter key: the copilot and screening spend it."""
-    return CreditsOut.model_validate(await credits_svc.balance())
+async def credits(session: AsyncSession = Depends(get_session)) -> CreditsOut:
+    """What the OpenRouter key has spent, where it went, and what is left."""
+    spend = await credits_svc.spend_by_feature(session)
+    return CreditsOut.model_validate({**await credits_svc.balance(), **spend})

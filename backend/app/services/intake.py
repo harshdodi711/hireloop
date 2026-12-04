@@ -4,6 +4,7 @@ Turns are stateless: the browser sends the current rubric and the recent convers
 the updated rubric back. Nothing is stored until HR deploys, which saves an immutable `v1.0`.
 """
 
+import re
 import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -20,8 +21,11 @@ from app.services import credits
 from app.services import rubric_spec as spec
 from app.services.rubric_spec import Issue, JobRequisitionRubric
 
-HISTORY_TURNS = 12
-INTAKE_MAX_TOKENS = 4000  # the whole rubric (~2k tokens) comes back every turn
+HISTORY_TURNS = 6  # fewer past turns = a smaller prompt; the rubric itself carries the state
+SOURCE_CHARS = 8000  # job description text sent to the model; the rest adds cost, not signal
+MIN_USEFUL_TOKENS = 1200  # below this a full rubric cannot be written at all
+# The whole rubric (~2k tokens) comes back every turn; the cheap model can afford it.
+INTAKE_MAX_TOKENS = 4000
 
 
 class IntakeReply(BaseModel):
@@ -113,18 +117,35 @@ async def _ask_model(
     history: list[ChatMessage],
     source: str | None,
 ) -> IntakeReply:
-    return await llm.structured_call(
-        IntakeReply,
-        "intake",
-        tier="strong",
-        session=session,
-        node="intake_turn",
-        max_tokens=INTAKE_MAX_TOKENS,
-        rubric=rubric.model_dump_json(indent=1) if rubric else "none",
-        source=(source or "").strip() or "none",
-        history=_history_text(history),
-        message=message.strip(),
-    )
+    async def call(max_tokens: int) -> IntakeReply:
+        return await llm.structured_call(
+            IntakeReply,
+            "intake",
+            tier="fast",  # cheap model: the copilot runs on every message
+            session=session,
+            node="intake_turn",
+            max_tokens=max_tokens,
+            rubric=rubric.model_dump_json() if rubric else "none",  # compact: fewer prompt tokens
+            source=(source or "").strip()[:SOURCE_CHARS] or "none",
+            history=_history_text(history),
+            message=message.strip()[:4000],
+        )
+
+    try:
+        return await call(INTAKE_MAX_TOKENS)
+    except Exception as exc:
+        # OpenRouter refuses a call whose maximum output the key cannot pay for, and says what it
+        # can afford. Retry once within that budget instead of failing the recruiter's turn.
+        found = re.search(r"can only afford (\d+)", str(exc))
+        if not found:
+            raise
+        affordable = int(found.group(1)) - 50
+        if affordable < MIN_USEFUL_TOKENS:
+            raise PermanentError(
+                "The AI credit on this key is too low to draft a rubric. Add credit at "
+                "openrouter.ai/credits and try again."
+            ) from exc
+        return await call(min(affordable, INTAKE_MAX_TOKENS))
 
 
 async def deploy(

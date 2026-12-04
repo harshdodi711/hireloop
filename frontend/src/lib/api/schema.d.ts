@@ -527,7 +527,7 @@ export interface paths {
         };
         /**
          * Credits
-         * @description AI credit left on the OpenRouter key: the copilot and screening spend it.
+         * @description What the OpenRouter key has spent, where it went, and what is left.
          */
         get: operations["credits_overview_credits_get"];
         put?: never;
@@ -736,6 +736,19 @@ export interface components {
             limit_usd: number | null;
             /** Used Usd */
             used_usd: number | null;
+            /** Used Today Usd */
+            used_today_usd?: number | null;
+            /** Used Week Usd */
+            used_week_usd?: number | null;
+            /** Used Month Usd */
+            used_month_usd?: number | null;
+            /**
+             * Breakdown
+             * @default []
+             */
+            breakdown: components["schemas"]["FeatureSpend"][];
+            /** Tracked Since */
+            tracked_since?: string | null;
             /** Key Remaining Usd */
             key_remaining_usd?: number | null;
             /** Account Remaining Usd */
@@ -878,6 +891,17 @@ export interface components {
             chunk_id: string;
             /** Quote */
             quote: string;
+        };
+        /** FeatureSpend */
+        FeatureSpend: {
+            /** Feature */
+            feature: string;
+            /** Label */
+            label: string;
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd: number;
         };
         /** Flag */
         Flag: {

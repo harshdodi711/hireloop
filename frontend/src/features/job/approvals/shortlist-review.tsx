@@ -1,120 +1,160 @@
 "use client";
 
+import { Check, Plus, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 
 import { AiLabel } from "@/components/hl/actor-labels";
 import { ConfirmDialog } from "@/components/hl/confirm-dialog";
-import { ScoreBar } from "@/components/hl/score-bar";
 import { Chip, MatchChip } from "@/components/hl/status-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useDecide } from "@/lib/api/hooks";
 import type { ShortlistPending } from "@/lib/api/types";
 import { plural } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
+import { CandidatePanel } from "../candidate-panel";
 import { useCandidateLabel } from "../candidate-names";
 
-export function ShortlistReview({
-  jobId,
-  pending,
-  onOpenCandidate,
-}: {
-  jobId: string;
-  pending: ShortlistPending;
-  onOpenCandidate: (id: string) => void;
-}) {
+/**
+ * The shortlist decision on one screen: the ranked list on the left (tick who to interview), the
+ * selected candidate's full evidence on the right, and approve / reject always at the bottom.
+ */
+export function ShortlistReview({ jobId, pending }: { jobId: string; pending: ShortlistPending }) {
   const decide = useDecide(jobId);
   const label = useCandidateLabel();
   const [selected, setSelected] = useState<string[]>(pending.suggested);
+  const [viewing, setViewing] = useState<string | null>(pending.candidates[0]?.candidate_id ?? null);
   const [rejecting, setRejecting] = useState(false);
 
   const suggested = new Set(pending.suggested);
   const changed =
     selected.length !== pending.suggested.length || selected.some((id) => !suggested.has(id));
-
   const toggle = (id: string, on: boolean) =>
     setSelected((cur) => (on ? [...cur, id] : cur.filter((x) => x !== id)));
+  const name = (id: string, fallback: string) => label(id, { fallbackName: fallback });
+
+  const current = pending.candidates.find((c) => c.candidate_id === viewing);
+  const currentIn = !!current && selected.includes(current.candidate_id);
 
   return (
-    <section className="rounded-xl border border-dashed border-ai-border bg-ai-soft/40">
-      <header className="border-b border-dashed border-ai-border px-4 py-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          Shortlist <AiLabel>AI suggestion</AiLabel>
-        </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Candidates are ranked by how well they match. The AI suggests only people who meet every required criterion.
-          You make the final call: tick anyone you want to interview, though those missing a required criterion are flagged.
-        </p>
+    <section className="surface overflow-clip rounded-xl">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b px-4 py-3">
+        <div>
+          <h2 className="text-sm font-semibold">Choose who to interview</h2>
+          <p className="text-xs text-muted-foreground">
+            Ticked candidates get interview questions and an invitation draft. Click a name to see why
+            they scored that way.
+          </p>
+        </div>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <AiLabel>AI suggests {pending.suggested.length}</AiLabel>
+          of {plural(pending.candidates.length, "candidate")}
+        </span>
       </header>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-10" />
-            <TableHead className="w-12">Rank</TableHead>
-            <TableHead>Candidate</TableHead>
-            <TableHead className="w-56">Match</TableHead>
-            <TableHead>Missing required criteria</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+      <div className="grid lg:h-[min(70vh,44rem)] lg:grid-cols-[19rem_1fr]">
+        <ul
+          aria-label="Ranked candidates"
+          className="max-h-80 divide-y overflow-y-auto border-b lg:max-h-none lg:border-r lg:border-b-0"
+        >
           {pending.candidates.map((c) => {
-            const isChecked = selected.includes(c.candidate_id);
-            const override = isChecked && !suggested.has(c.candidate_id);
+            const isIn = selected.includes(c.candidate_id);
+            const isViewed = c.candidate_id === viewing;
+            const override = isIn && !suggested.has(c.candidate_id);
+            const display = name(c.candidate_id, c.display_name);
             return (
-              <TableRow key={c.candidate_id} data-state={isChecked ? "selected" : undefined}>
-                <TableCell>
-                  <Checkbox
-                    checked={isChecked}
-                    onCheckedChange={(v) => toggle(c.candidate_id, v === true)}
-                    aria-label={`Shortlist ${label(c.candidate_id, { fallbackName: c.display_name })}`}
-                  />
-                </TableCell>
-                <TableCell className="num text-muted-foreground">#{c.rank}</TableCell>
-                <TableCell>
-                  <button
-                    type="button"
-                    className="font-medium hover:underline"
-                    onClick={() => onOpenCandidate(c.candidate_id)}
-                  >
-                    {label(c.candidate_id, { fallbackName: c.display_name })}
-                  </button>
-                  <span className="ml-2 inline-flex gap-1.5 align-middle">
-                    {suggested.has(c.candidate_id) && <AiLabel>Suggested</AiLabel>}
-                    {override && <Chip tone="warning">Your override</Chip>}
+              <li
+                key={c.candidate_id}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 transition-colors",
+                  isViewed ? "bg-accent" : "hover:bg-muted/50",
+                )}
+              >
+                <Checkbox
+                  checked={isIn}
+                  onCheckedChange={(v) => toggle(c.candidate_id, v === true)}
+                  aria-label={`Interview ${display}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setViewing(c.candidate_id)}
+                  aria-current={isViewed ? "true" : undefined}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="num text-xs text-muted-foreground">#{c.rank}</span>
+                    <span className="truncate text-sm font-medium">{display}</span>
                   </span>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <ScoreBar value={c.score} className="w-24" />
+                  <span className="mt-1 flex flex-wrap items-center gap-1.5">
                     <MatchChip score={c.score} />
-                  </div>
-                </TableCell>
-                <TableCell>
-                  {c.must_have_gaps.length === 0 ? (
-                    <span className="text-xs text-muted-foreground">None</span>
-                  ) : (
-                    <span className="flex flex-wrap gap-1.5">
-                      {c.must_have_gaps.map((g) => (
-                        <Chip key={g} tone="warning">
-                          {g}
-                        </Chip>
-                      ))}
-                    </span>
-                  )}
-                </TableCell>
-              </TableRow>
+                    {suggested.has(c.candidate_id) && <AiLabel>Suggested</AiLabel>}
+                    {override && <Chip tone="warning">Your pick</Chip>}
+                    {c.must_have_gaps.length > 0 && (
+                      <span
+                        className="inline-flex items-center gap-1 text-xs text-warning"
+                        title={`Missing: ${c.must_have_gaps.join(", ")}`}
+                      >
+                        <TriangleAlert className="size-3" aria-hidden />
+                        {c.must_have_gaps.length} missing
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
             );
           })}
-        </TableBody>
-      </Table>
+        </ul>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-ai-border px-4 py-3">
-        <p className="text-xs text-muted-foreground">
-          {selected.length === 0
-            ? "Select at least one candidate to continue."
-            : `${plural(selected.length, "candidate")} selected${changed ? " (differs from the AI suggestion)" : ""}.`}
+        <div className="min-h-0 overflow-y-auto">
+          {current ? (
+            <>
+              <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-card/95 px-4 py-2.5 backdrop-blur">
+                {current.must_have_gaps.length > 0 ? (
+                  <p className="flex items-center gap-1.5 text-xs text-warning">
+                    <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+                    Missing required: {current.must_have_gaps.join(", ")}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Meets every required criterion.</p>
+                )}
+                <Button
+                  size="sm"
+                  variant={currentIn ? "outline" : "default"}
+                  onClick={() => toggle(current.candidate_id, !currentIn)}
+                >
+                  {currentIn ? (
+                    <>
+                      <X data-icon="inline-start" />
+                      Remove from interviews
+                    </>
+                  ) : (
+                    <>
+                      <Plus data-icon="inline-start" />
+                      Add to interviews
+                    </>
+                  )}
+                </Button>
+              </div>
+              <CandidatePanel jobId={jobId} candidateId={current.candidate_id} />
+            </>
+          ) : (
+            <p className="p-6 text-sm text-muted-foreground">Select a candidate to see their evidence.</p>
+          )}
+        </div>
+      </div>
+
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/30 px-4 py-3">
+        <p className="flex items-center gap-1.5 text-sm">
+          {selected.length === 0 ? (
+            <span className="text-muted-foreground">Tick at least one candidate to continue.</span>
+          ) : (
+            <>
+              <Check className="size-4 text-success" aria-hidden />
+              <span className="font-medium">{plural(selected.length, "candidate")} to interview</span>
+              {changed && <span className="text-muted-foreground">· changed from the AI suggestion</span>}
+            </>
+          )}
         </p>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setRejecting(true)} disabled={decide.isPending}>
@@ -126,7 +166,9 @@ export function ShortlistReview({
               decide.mutate({
                 approved: true,
                 // Keep the ranking order, whatever order the boxes were ticked in.
-                candidate_ids: pending.candidates.map((c) => c.candidate_id).filter((id) => selected.includes(id)),
+                candidate_ids: pending.candidates
+                  .map((c) => c.candidate_id)
+                  .filter((id) => selected.includes(id)),
               })
             }
           >

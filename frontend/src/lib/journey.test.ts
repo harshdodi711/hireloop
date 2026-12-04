@@ -19,7 +19,8 @@ describe("phaseFromStatus", () => {
 describe("deriveJourney", () => {
   it("invites you to start when resumes are in and nothing has run", () => {
     const { steps, next } = deriveJourney(base);
-    expect(steps.map((s) => s.state)).toEqual(["done", "upcoming", "upcoming", "upcoming", "upcoming", "upcoming"]);
+    // Criteria come first (locked at intake), then resumes.
+    expect(steps.map((s) => s.state)).toEqual(["upcoming", "done", "upcoming", "upcoming", "upcoming", "upcoming"]);
     expect(next.tone).toBe("idle");
     expect(next.title).toBe("Ready to screen 6 candidates");
     expect(next.action).toEqual({ label: "Start screening", kind: "start" });
@@ -27,7 +28,7 @@ describe("deriveJourney", () => {
 
   it("tells you there is nothing to do when a job has no resumes", () => {
     const { steps, next } = deriveJourney({ ...base, total: 0 });
-    expect(steps[0].state).toBe("current");
+    expect(steps[1].state).toBe("current");
     expect(next.action).toBeUndefined();
   });
 
@@ -38,7 +39,7 @@ describe("deriveJourney", () => {
       status: "waiting_approval",
       milestones: { rubric_drafted: {} },
     });
-    expect(steps[1].state).toBe("waiting");
+    expect(steps[0].state).toBe("waiting");
     expect(next.tone).toBe("you");
     expect(next.body).toMatch(/nobody is scored until you do/i);
     expect(next.action?.kind).toBe("approvals");

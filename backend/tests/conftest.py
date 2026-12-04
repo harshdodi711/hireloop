@@ -14,6 +14,8 @@ os.environ.setdefault(
     "TEST_DATABASE_URL", "postgresql+psycopg://hireloop:hireloop@localhost:5432/hireloop_test"
 )
 os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
+# No login in tests, whatever the developer's .env says. Auth tests turn it on themselves.
+os.environ["AUTH_PASSWORD"] = ""
 
 BACKEND = Path(__file__).resolve().parents[1]
 SAMPLES = BACKEND.parent / "data" / "samples"

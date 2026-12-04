@@ -1,7 +1,7 @@
 # HireLoop frontend
 
 Next.js (App Router) + TypeScript + Tailwind + shadcn/ui (Base UI) + TanStack Query + Motion.
-Full guide: [docs/guides/frontend.md](../docs/guides/frontend.md).
+Architecture, setup and deployment: see the [root README](../README.md).
 
 ```powershell
 npm install
