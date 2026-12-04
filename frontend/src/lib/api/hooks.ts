@@ -33,9 +33,15 @@ export function jobKeys(id: string) {
 export const useOverview = () =>
   useQuery({ queryKey: ["overview"], queryFn: api.overview, refetchInterval: 5000 });
 
-/** AI credit left on the OpenRouter key. Refreshed often; the server caches it for 30s. */
-export const useCredits = () =>
-  useQuery({ queryKey: ["credits"], queryFn: api.credits, refetchInterval: 30000, retry: false });
+/** AI tokens used today, and the provider's remaining limits once it has replied. */
+export const useQuota = () =>
+  useQuery({ queryKey: ["quota"], queryFn: api.quota, refetchInterval: 15000, retry: false });
+
+/**
+ * Show dollar costs only when the configured models have list prices (paid OpenRouter models).
+ * On free tiers and local models a cost would read as a misleading $0: show token usage instead.
+ */
+export const useShowCost = () => useQuota().data?.models?.priced ?? false;
 
 export const useJobs = () =>
   useQuery({ queryKey: keys.jobs, queryFn: api.jobs.list, refetchInterval: 5000 });

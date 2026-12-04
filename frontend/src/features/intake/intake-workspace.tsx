@@ -131,7 +131,6 @@ export function IntakeWorkspace() {
       }));
     } finally {
       setBusy(false);
-      qc.invalidateQueries({ queryKey: ["credits"] }); // the counter shows what this turn spent
     }
   }
 
@@ -168,7 +167,7 @@ export function IntakeWorkspace() {
         {
           role: "assistant",
           content:
-            "You're building this one by hand, so no AI is used. If you want help, describe the role or ask for a change here: each message uses a little AI credit.",
+            "You're building this one by hand, so no AI is used. If you want help, describe the role or ask for a change here: the copilot will draft it.",
         },
       ],
     });

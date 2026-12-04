@@ -9,8 +9,9 @@ import { useJob } from "@/lib/api/hooks";
 import { cn } from "@/lib/utils";
 
 import { CommandMenu, useCommandShortcut } from "./command-menu";
-import { CreditCounter } from "./credit-counter";
 import { Logo } from "./logo";
+import { ModelBadge } from "./model-badge";
+import { UsageMeter } from "./usage-meter";
 import { UserMenu } from "./user-menu";
 
 function JobName({ id }: { id: string }) {
@@ -106,7 +107,8 @@ export function Topbar({
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
       <SearchButton onClick={toggle} />
       <div className="flex items-center justify-end gap-3">
-        <CreditCounter />
+        <ModelBadge />
+        <UsageMeter />
         <div className="md:hidden">
           <UserMenu
             email={email}

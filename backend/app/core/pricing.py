@@ -14,8 +14,15 @@ PRICES_PER_MILLION: dict[str, tuple[float, float]] = {
 }
 
 
+def has_price(model: str) -> bool:
+    """True when calls to this model have a dollar cost the app can estimate."""
+    return model in PRICES_PER_MILLION
+
+
 def cost_usd(model: str, input_tokens: int, output_tokens: int) -> float | None:
     """Estimated cost of one call, or None when the model's price is unknown."""
+    if model.startswith("ollama:"):
+        return 0.0  # runs on this machine
     price = PRICES_PER_MILLION.get(model)
     if price is None:
         return None

@@ -48,7 +48,7 @@ _limiter: tuple[asyncio.AbstractEventLoop, asyncio.Semaphore] | None = None
 
 
 def _screening_slot() -> asyncio.Semaphore:
-    """Bound parallel screening so a big batch cannot trip provider rate or credit limits."""
+    """Bound parallel screening so a big batch cannot trip provider rate limits."""
     global _limiter
     loop = asyncio.get_running_loop()
     if _limiter is None or _limiter[0] is not loop:

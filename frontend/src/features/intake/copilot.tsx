@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowUp, Bot, Check, ChevronDown, Coins, FileText, Loader2, RotateCcw, X } from "lucide-react";
+import { ArrowUp, Bot, Check, ChevronDown, FileText, Loader2, RotateCcw, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { useCredits } from "@/lib/api/hooks";
 import { formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -41,8 +40,6 @@ export function Copilot({
   onReset: () => void;
   onClose?: () => void;
 }) {
-  const credits = useCredits().data;
-  const outOfCredit = !!credits?.available && (credits.remaining_usd ?? 0) <= 0;
   const [draft, setDraft] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [showSource, setShowSource] = useState(false);
@@ -190,12 +187,7 @@ export function Copilot({
             {draft.length.toLocaleString()} / {MAX_MESSAGE_CHARS.toLocaleString()}
           </p>
         )}
-        <p className={cn("flex items-center gap-1 px-1 text-2xs", outOfCredit ? "text-destructive" : "text-muted-foreground")}>
-          <Coins className="size-3" aria-hidden />
-          {outOfCredit
-            ? "Out of AI credits: messages will fail. Editing the steps is free."
-            : "Each message uses AI credits. Editing the steps is free."}
-        </p>
+        <p className="px-1 text-2xs text-muted-foreground">Editing the steps by hand does not use the AI.</p>
       </div>
     </div>
   );

@@ -518,7 +518,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/overview/credits": {
+    "/overview/quota": {
         parameters: {
             query?: never;
             header?: never;
@@ -526,10 +526,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Credits
-         * @description What the OpenRouter key has spent, where it went, and what is left.
+         * Quota
+         * @description Tokens used today (counted by the app) and what the provider says is left, if it says.
          */
-        get: operations["credits_overview_credits_get"];
+        get: operations["quota_overview_quota_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -542,6 +542,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ActiveModels
+         * @description What the app is configured to call, as `.env` sets it, so the UI can show it.
+         */
+        ActiveModels: {
+            /** Fast */
+            fast: string;
+            /** Strong */
+            strong: string;
+            /** Embeddings */
+            embeddings: string;
+            /** Priced */
+            priced: boolean;
+        };
         /**
          * ApprovalKind
          * @enum {string}
@@ -726,43 +740,6 @@ export interface components {
              */
             missing_info: "clarify" | "penalize";
         };
-        /** CreditsOut */
-        CreditsOut: {
-            /** Available */
-            available: boolean;
-            /** Remaining Usd */
-            remaining_usd: number | null;
-            /** Limit Usd */
-            limit_usd: number | null;
-            /** Used Usd */
-            used_usd: number | null;
-            /** Used Today Usd */
-            used_today_usd?: number | null;
-            /** Used Week Usd */
-            used_week_usd?: number | null;
-            /** Used Month Usd */
-            used_month_usd?: number | null;
-            /**
-             * Breakdown
-             * @default []
-             */
-            breakdown: components["schemas"]["FeatureSpend"][];
-            /** Tracked Since */
-            tracked_since?: string | null;
-            /** Key Remaining Usd */
-            key_remaining_usd?: number | null;
-            /** Account Remaining Usd */
-            account_remaining_usd?: number | null;
-            /**
-             * Account Empty
-             * @default false
-             */
-            account_empty: boolean;
-            /** Low */
-            low: boolean;
-            /** Error */
-            error?: string | null;
-        };
         /** CriterionIn */
         CriterionIn: {
             /** Name */
@@ -891,17 +868,6 @@ export interface components {
             chunk_id: string;
             /** Quote */
             quote: string;
-        };
-        /** FeatureSpend */
-        FeatureSpend: {
-            /** Feature */
-            feature: string;
-            /** Label */
-            label: string;
-            /** Calls */
-            calls: number;
-            /** Cost Usd */
-            cost_usd: number;
         };
         /** Flag */
         Flag: {
@@ -1172,6 +1138,25 @@ export interface components {
              */
             detail: string;
         };
+        /** ModelLimits */
+        ModelLimits: {
+            /** Model */
+            model: string;
+            /** Limit Tokens */
+            limit_tokens: number | null;
+            /** Remaining Tokens */
+            remaining_tokens: number | null;
+            /** Reset Tokens */
+            reset_tokens: string | null;
+            /** Limit Requests */
+            limit_requests: number | null;
+            /** Remaining Requests */
+            remaining_requests: number | null;
+            /** Reset Requests */
+            reset_requests: string | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** NeedsReview */
         NeedsReview: {
             /**
@@ -1277,6 +1262,18 @@ export interface components {
             candidates_scored: number;
             /** Candidates Needs Review */
             candidates_needs_review: number;
+        };
+        /** QuotaOut */
+        QuotaOut: {
+            models: components["schemas"]["ActiveModels"];
+            /** Tokens Today */
+            tokens_today: number;
+            /** Calls Today */
+            calls_today: number;
+            /** Daily Budget */
+            daily_budget: number | null;
+            /** Limits */
+            limits: components["schemas"]["ModelLimits"][];
         };
         /** RankInfo */
         RankInfo: {
@@ -2400,7 +2397,7 @@ export interface operations {
             };
         };
     };
-    credits_overview_credits_get: {
+    quota_overview_quota_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2415,7 +2412,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreditsOut"];
+                    "application/json": components["schemas"]["QuotaOut"];
                 };
             };
         };

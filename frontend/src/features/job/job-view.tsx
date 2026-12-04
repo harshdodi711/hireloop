@@ -290,7 +290,7 @@ export function JobView({ jobId }: { jobId: string }) {
               ["candidates", "Candidates"],
               ...(needsDecision || tab === "approvals" ? [["approvals", "Decision"]] : []),
               ["details", "Job details"],
-              ["costs", "Costs"],
+              ["costs", "AI usage"],
             ].map(([value, label]) => (
               <TabsTrigger key={value} value={value} className="flex-none px-3">
                 {label}

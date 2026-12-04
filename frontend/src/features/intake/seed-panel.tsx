@@ -2,13 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   ArrowRight,
   Check,
   ChevronDown,
-  Coins,
   Copy,
-  ExternalLink,
   Loader2,
   Paperclip,
   PencilLine,
@@ -23,7 +20,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, type IntakeTemplate } from "@/lib/api/client";
-import { useCredits } from "@/lib/api/hooks";
 import { cn } from "@/lib/utils";
 
 const EXAMPLE =
@@ -44,8 +40,6 @@ export function SeedPanel({
   onClone: (t: IntakeTemplate) => void;
   onManual: () => void;
 }) {
-  const credits = useCredits().data;
-  const outOfCredit = !!credits?.available && (credits.remaining_usd ?? 0) <= 0;
   const [text, setText] = useState("");
   const [parsing, setParsing] = useState(false);
   const [showClone, setShowClone] = useState(false);
@@ -63,7 +57,7 @@ export function SeedPanel({
       "text/markdown": [".md"],
       "text/plain": [".txt"],
     },
-    disabled: working || outOfCredit,
+    disabled: working,
     onDropRejected: (r) =>
       toast.error("That file was not accepted", {
         description: r[0]?.errors[0]?.message,
@@ -118,15 +112,7 @@ export function SeedPanel({
       >
         <input {...getInputProps()} aria-label="Upload job description" />
 
-        {/* Out of credit: the AI way in is shown but locked, so the free options below are the obvious next step. */}
-        <div
-          inert={outOfCredit}
-          aria-hidden={outOfCredit}
-          className={cn(
-            outOfCredit &&
-              "pointer-events-none blur-[3px] select-none opacity-40",
-          )}
-        >
+        <div>
           {isDragActive || parsing ? (
             <div className="flex min-h-56 flex-col items-center justify-center gap-2 bg-accent/40 text-center">
               {parsing ? (
@@ -219,13 +205,6 @@ export function SeedPanel({
               )}
             </div>
             <div className="flex items-center gap-3">
-              <span
-                className="hidden items-center gap-1 text-2xs text-muted-foreground sm:inline-flex"
-                title="Drafting the rubric is one AI call"
-              >
-                <Coins className="size-3" aria-hidden />
-                Uses AI credits
-              </span>
               <Button type="submit" disabled={working || !ready}>
                 {busy ? (
                   <Loader2 className="animate-spin" data-icon="inline-start" />
@@ -238,27 +217,6 @@ export function SeedPanel({
           </div>
         </div>
 
-        {outOfCredit && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center">
-            <span className="flex size-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-              <AlertTriangle className="size-5" aria-hidden />
-            </span>
-            <p className="text-sm font-semibold">Out of AI credits</p>
-            <p className="max-w-sm text-xs text-muted-foreground">
-              Drafting with the copilot needs OpenRouter credit. Top up, or
-              start without AI below: both options are free.
-            </p>
-            <a
-              href="https://openrouter.ai/settings/credits"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-            >
-              Top up on OpenRouter
-              <ExternalLink className="size-3" aria-hidden />
-            </a>
-          </div>
-        )}
       </form>
 
       <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
@@ -294,7 +252,7 @@ export function SeedPanel({
   );
 }
 
-/** What makes a strong first draft. Lights up as the notes mention it, so gaps are obvious before spending credit. */
+/** What makes a strong first draft. Lights up as the notes mention it, so gaps are obvious before you draft. */
 /** Most job-description text the copilot reads; the server trims at the same size. */
 const MAX_JD_CHARS = 8000;
 

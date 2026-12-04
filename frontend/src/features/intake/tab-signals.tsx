@@ -78,7 +78,7 @@ export function SignalsTab({
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">Show candidates as Candidate 01, 02… The AI never sees names either way.</p>
             </div>
-            <Switch checked={c.blind_redaction} onCheckedChange={(v) => setControl("controls.blind_redaction", { blind_redaction: v })} aria-label="Hide names from reviewers" />
+            <Switch className="shrink-0" checked={c.blind_redaction} onCheckedChange={(v) => setControl("controls.blind_redaction", { blind_redaction: v })} aria-label="Hide names from reviewers" />
           </div>
         </div>
       </Card>
@@ -144,9 +144,9 @@ function FlagList({ kind, rubric, onChange }: { kind: FlagKey; rubric: Rubric; o
           placeholder={green ? "e.g. Built a 0-to-1 product at a startup" : "e.g. Several jobs under a year"}
           className="h-8"
         />
-        <div className="flex gap-2">
-          <Input value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Details (optional)" className="h-8" />
-          <Button type="button" size="sm" variant="outline" onClick={add} disabled={!label.trim()}>
+        <div className="flex flex-wrap gap-2">
+          <Input value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Details (optional)" className="h-8 min-w-32 flex-1" />
+          <Button type="button" size="sm" variant="outline" onClick={add} disabled={!label.trim()} className="shrink-0 flex-1 whitespace-nowrap">
             Add custom flag
           </Button>
         </div>

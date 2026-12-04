@@ -27,14 +27,23 @@ services:
         value: recruiter@hireloop.dev
       - key: AUTH_PASSWORD
         sync: false
-      - key: OPENROUTER_API_KEY
+      # Gemini free tier for chat and embeddings (see README "Choosing a model provider").
+      - key: GOOGLE_API_KEY
         sync: false
       - key: MODEL_FAST
-        value: openai/gpt-4.1-mini
+        value: google_genai:gemini-3.5-flash-lite
       - key: MODEL_STRONG
-        value: openai/gpt-4.1
+        value: google_genai:gemini-3.5-flash
+      - key: REASONING_EFFORT
+        value: low
       - key: EMBEDDINGS_PROVIDER
-        value: openrouter
+        value: google_genai
+      - key: EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: LLM_REQUESTS_PER_MINUTE
+        value: "8"
+      - key: SCREENING_CONCURRENCY
+        value: "2"
       - key: EMAIL_PROVIDER
         value: log
       - key: LOG_JSON

@@ -83,8 +83,11 @@ rejected rubric loops back to drafting.
 source chunk. This makes hallucinated credentials fail mechanically rather than relying on a model
 to police itself.
 
-**Two model tiers.** A cheap model (default `openai/gpt-4.1-mini`) does the high-volume screening; a
-stronger one (`openai/gpt-4.1`) drafts rubrics and runs the critic. Temperature is 0 throughout.
+**Two model tiers, any provider.** A cheap model does the high-volume screening; a stronger one
+drafts rubrics and runs the critic. Temperature is 0 throughout. Models are LangChain
+`provider:model` strings, so the same code runs on Gemini, Groq, a local Ollama model, or
+OpenRouter (bare names) by changing `.env` only. Each provider is asked for JSON in the mode it
+enforces reliably (Groq's schema mode rather than tool calls, which it rejects on a near miss).
 Prompts live in versioned files (`backend/app/prompts/`) and the version is stored with each
 evaluation and sent to Langfuse.
 
@@ -118,8 +121,8 @@ turns are stateless: the browser sends the current rubric plus the last 6 turns.
 (default 12h), no user table. An empty `AUTH_PASSWORD` disables login for tests and quick dev.
 This is a deliberate scope choice, not multi-tenant auth.
 
-**Cost visibility.** Token usage is recorded per node in `llm_usage`; the UI shows OpenRouter
-balance (cached 30s) with a low-credit warning and per-feature spend.
+**Usage tracking.** Every model call's input and output tokens are recorded per node, model,
+job and candidate in `llm_usage`, so cost can be attributed whichever provider is used.
 
 **Optional enrichment degrades gracefully.** GitHub data (public, non-fork repos, cached 24h) and
 Langfuse only activate when keys are set; failures become "missing evidence", not crashes.
@@ -152,12 +155,13 @@ critic's blind spots.
 
 ## Setup
 
-**Prerequisites:** Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22+, Docker, an
-[OpenRouter](https://openrouter.ai) API key.
+**Prerequisites:** Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22+, Docker, and one model
+provider (see [Choosing a model provider](#choosing-a-model-provider); Gemini and Groq are free,
+Ollama runs locally).
 
 ```powershell
 # 1. Configure
-Copy-Item .env.example .env        # then set OPENROUTER_API_KEY, AUTH_PASSWORD, AUTH_SECRET
+Copy-Item .env.example .env        # then pick a provider block, set AUTH_PASSWORD, AUTH_SECRET
 
 # 2. Database (Postgres 16 + pgvector)
 docker compose up -d db
@@ -180,6 +184,21 @@ Or run everything in containers: `docker compose up --build` (db :5432, api :800
 For offline development set `EMBEDDINGS_PROVIDER=fake` (no embedding API calls) and leave
 `AUTH_PASSWORD` empty.
 
+### Choosing a model provider
+
+Uncomment one block in `.env.example`. Only the key for the provider you use is needed.
+
+| Provider | Cost | Chat models | Embeddings | Notes |
+| --- | --- | --- | --- | --- |
+| **Gemini** | Free tier | `google_genai:gemini-3.5-flash-lite` / `gemini-3.5-flash` (set `REASONING_EFFORT=low`) | `google_genai` (`gemini-embedding-001`, 1536 dims) | One key covers both. Free-tier inputs may be used by Google: sample data only. |
+| **Groq** | Free tier | `groq:openai/gpt-oss-20b` / `-120b` | none: use `fake` or Gemini | ~8k tokens/min per model: set `LLM_REQUESTS_PER_MINUTE=2`, `SCREENING_CONCURRENCY=1`. |
+| **Ollama** | Free, local | `ollama:qwen3:4b` (fits a 4 GB GPU) | `fake` | No key, no limits, but slower and less accurate; cannot serve a deployed app. |
+| **OpenRouter** | Paid | `openai/gpt-4.1-mini` / `openai/gpt-4.1` | `openrouter` | The models the saved eval was tuned on. |
+
+`EMBEDDINGS_PROVIDER=fake` hashes words into vectors: free and instant, but no semantics, so
+retrieval becomes keyword matching (still fused with full-text search). Switching embedding
+provider makes existing vectors incomparable: create a fresh job afterwards.
+
 ### Common commands
 
 A `Makefile` wraps these (on Windows without `make`, run the command shown after each target).
@@ -200,8 +219,10 @@ Environment variables (see `.env.example`; real values never get committed):
 
 | Variable | Purpose |
 | --- | --- |
-| `OPENROUTER_API_KEY`, `MODEL_FAST`, `MODEL_STRONG` | LLM access and the two tiers. |
-| `EMBEDDINGS_PROVIDER` (`openrouter`\|`fake`), `EMBEDDING_MODEL`, `EMBEDDING_DIM` | Embeddings. Changing the dimension needs a migration. |
+| `MODEL_FAST`, `MODEL_STRONG` | The two tiers, as `provider:model` (`google_genai:`, `groq:`, `ollama:`) or a bare OpenRouter name. |
+| `GOOGLE_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | The key for whichever provider the models use. |
+| `REASONING_EFFORT`, `LLM_REQUESTS_PER_MINUTE`, `OLLAMA_NUM_CTX` | Reasoning models, free-tier pacing per model, local context window. |
+| `EMBEDDINGS_PROVIDER` (`openrouter`\|`google_genai`\|`fake`), `EMBEDDING_MODEL`, `EMBEDDING_DIM` | Embeddings. Changing the dimension needs a migration. |
 | `DATABASE_URL` | `postgresql+psycopg://user:pass@host:5432/db`. |
 | `AUTH_EMAIL`, `AUTH_PASSWORD`, `AUTH_SECRET`, `AUTH_TOKEN_HOURS` | Login. **Set a long random `AUTH_SECRET` in production.** |
 | `CORS_ORIGINS` | Comma-separated browser origins allowed to call the API. |
@@ -220,9 +241,12 @@ Backend and database on **Render** (blueprint in [`render.yaml`](render.yaml)), 
 
 1. **Push the repo to GitHub.**
 2. **Render:** New > Blueprint > select the repo. It creates a Postgres database and the `hireloop-api`
-   Docker web service (migrations run on every start; migration 0001 enables `pgvector`). When prompted,
-   fill the secrets: `OPENROUTER_API_KEY`, `AUTH_PASSWORD`, and optionally `RESEND_API_KEY`,
+   Docker web service (migrations run on every start; migration 0001 enables `pgvector`). The
+   blueprint uses Gemini's free tier for chat and embeddings. When prompted, fill the secrets:
+   `GOOGLE_API_KEY`, `AUTH_PASSWORD`, `CORS_ORIGINS`, and optionally `RESEND_API_KEY`,
    `GITHUB_TOKEN`, Langfuse keys. `AUTH_SECRET` is generated for you. Health check: `/health`.
+   To use another provider, change `MODEL_*` / `EMBEDDINGS_PROVIDER` and add its key (Ollama needs
+   a GPU host of its own and does not fit Render).
 3. **Vercel:** import the repo, set **Root Directory** to `frontend`, and add the environment
    variable `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com`. It is baked in at
    build time, so redeploy after changing it.
@@ -241,7 +265,7 @@ backend/
   app/
     api/         routes (auth, intake, jobs, pipeline, search, evals, overview, health), schemas
     agents/      LangGraph graph, nodes, critic, scoring (pure), outreach, state
-    services/    jobs, intake, rubric_spec, pipeline (RunManager), insight, credits
+    services/    jobs, intake, rubric_spec, pipeline (RunManager), insight
     rag/         parse, redact, chunk, ingest, retrieve (hybrid + RRF), jd
     tools/       guarded_tool, github, email, calendar
     core/        auth, db, models, llm, observability, pricing, errors, logging

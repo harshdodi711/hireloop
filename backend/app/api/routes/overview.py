@@ -1,12 +1,16 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.schemas import OverviewOut
+from app.config import get_settings
+from app.core import models as m
 from app.core.db import get_session
-from app.services import credits as credits_svc
+from app.core.pricing import has_price
+from app.core.quota import latest_limits
 from app.services import insight
 
 router = APIRouter(prefix="/overview", tags=["overview"])
@@ -18,32 +22,63 @@ async def overview(session: AsyncSession = Depends(get_session)) -> OverviewOut:
     return OverviewOut.model_validate(await insight.overview(session))
 
 
-class FeatureSpend(BaseModel):
-    feature: str
-    label: str
-    calls: int
-    cost_usd: float
+class ModelLimits(BaseModel):
+    model: str
+    limit_tokens: int | None
+    remaining_tokens: int | None
+    reset_tokens: str | None
+    limit_requests: int | None
+    remaining_requests: int | None
+    reset_requests: str | None
+    updated_at: datetime | None
 
 
-class CreditsOut(BaseModel):
-    available: bool
-    remaining_usd: float | None
-    limit_usd: float | None
-    used_usd: float | None
-    used_today_usd: float | None = None
-    used_week_usd: float | None = None
-    used_month_usd: float | None = None
-    breakdown: list[FeatureSpend] = []
-    tracked_since: datetime | None = None
-    key_remaining_usd: float | None = None
-    account_remaining_usd: float | None = None
-    account_empty: bool = False
-    low: bool
-    error: str | None = None
+class ActiveModels(BaseModel):
+    """What the app is configured to call, as `.env` sets it, so the UI can show it."""
+
+    fast: str  # "provider:model" or a bare OpenRouter name
+    strong: str
+    embeddings: str  # "provider:model", or "fake" for offline keyword vectors
+    # True when both chat models have list prices (paid OpenRouter models): the UI shows dollars.
+    # Otherwise (free tiers, local) it shows token usage instead of a misleading $0.
+    priced: bool
 
 
-@router.get("/credits", response_model=CreditsOut)
-async def credits(session: AsyncSession = Depends(get_session)) -> CreditsOut:
-    """What the OpenRouter key has spent, where it went, and what is left."""
-    spend = await credits_svc.spend_by_feature(session)
-    return CreditsOut.model_validate({**await credits_svc.balance(), **spend})
+def active_models() -> ActiveModels:
+    s = get_settings()
+    emb = (
+        "fake"
+        if s.embeddings_provider == "fake"
+        else f"{s.embeddings_provider}:{s.embedding_model}"
+    )
+    priced = has_price(s.model_fast) and has_price(s.model_strong)
+    return ActiveModels(fast=s.model_fast, strong=s.model_strong, embeddings=emb, priced=priced)
+
+
+class QuotaOut(BaseModel):
+    models: ActiveModels
+    tokens_today: int
+    calls_today: int
+    daily_budget: int | None  # None when LLM_DAILY_TOKEN_BUDGET is not set
+    limits: list[ModelLimits]  # latest provider rate-limit headers, empty until a call is made
+
+
+@router.get("/quota", response_model=QuotaOut)
+async def quota(session: AsyncSession = Depends(get_session)) -> QuotaOut:
+    """Tokens used today (counted by the app) and what the provider says is left, if it says."""
+    midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    row = (
+        await session.execute(
+            select(
+                func.count(),
+                func.coalesce(func.sum(m.LlmUsage.input_tokens + m.LlmUsage.output_tokens), 0),
+            ).where(m.LlmUsage.created_at >= midnight)
+        )
+    ).one()
+    return QuotaOut(
+        models=active_models(),
+        calls_today=int(row[0]),
+        tokens_today=int(row[1]),
+        daily_budget=get_settings().llm_daily_token_budget or None,
+        limits=[ModelLimits.model_validate(x) for x in latest_limits()],
+    )

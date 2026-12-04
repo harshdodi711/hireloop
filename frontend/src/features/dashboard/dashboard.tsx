@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Briefcase, CircleDollarSign, FileText, ListChecks, Plus, Send, TriangleAlert, Users } from "lucide-react";
+import { ArrowRight, Briefcase, CircleDollarSign, Cpu, FileText, ListChecks, Plus, Send, TriangleAlert, Users } from "lucide-react";
 import Link from "next/link";
 
 import { AgentPipeline, HeroIllustration } from "@/components/hl/illustrations";
@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WaitingList } from "@/features/approvals/waiting-list";
 import { NeedsAttention } from "./panels";
 import { JobsTable } from "@/features/jobs/jobs-table";
-import { useOverview } from "@/lib/api/hooks";
+import { useOverview, useShowCost } from "@/lib/api/hooks";
 import { formatTokens, formatUsd, plural } from "@/lib/format";
 
 const HOW = [
@@ -27,10 +27,17 @@ function greeting() {
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-/** Where the AI spend went, one bar per job, biggest first. */
-function SpendByJob({ jobs }: { jobs: { job_id: string; job_title: string; calls: number; tokens: number; cost_usd: number }[] }) {
-  const rows = [...jobs].sort((a, b) => b.cost_usd - a.cost_usd).slice(0, 5);
-  const peak = Math.max(0.0001, ...rows.map((r) => r.cost_usd));
+/** Where the AI use went, one bar per job, biggest first: dollars when priced, else tokens. */
+function SpendByJob({
+  jobs,
+  showCost,
+}: {
+  jobs: { job_id: string; job_title: string; calls: number; tokens: number; cost_usd: number }[];
+  showCost: boolean;
+}) {
+  const metric = (r: { tokens: number; cost_usd: number }) => (showCost ? r.cost_usd : r.tokens);
+  const rows = [...jobs].sort((a, b) => metric(b) - metric(a)).slice(0, 5);
+  const peak = Math.max(0.0001, ...rows.map(metric));
   if (rows.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">No AI usage yet.</p>;
   return (
     <ul className="space-y-3">
@@ -39,13 +46,16 @@ function SpendByJob({ jobs }: { jobs: { job_id: string; job_title: string; calls
           <Link href={`/jobs/${r.job_id}`} className="group block">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="truncate group-hover:underline">{r.job_title}</span>
-              <span className="num shrink-0 font-medium">{formatUsd(r.cost_usd)}</span>
+              <span className="num shrink-0 font-medium">
+                {showCost ? formatUsd(r.cost_usd) : `${formatTokens(r.tokens)} tokens`}
+              </span>
             </div>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-gradient-to-r from-primary to-ai" style={{ width: `${Math.max(3, (r.cost_usd / peak) * 100)}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-primary to-ai" style={{ width: `${Math.max(3, (metric(r) / peak) * 100)}%` }} />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              {plural(r.calls, "AI call")} · {formatTokens(r.tokens)} tokens
+              {plural(r.calls, "AI call")}
+              {showCost ? ` · ${formatTokens(r.tokens)} tokens` : ""}
             </p>
           </Link>
         </li>
@@ -57,6 +67,7 @@ function SpendByJob({ jobs }: { jobs: { job_id: string; job_title: string; calls
 /** The recruiter's home: what needs a decision first, then how hiring is going. */
 export function Dashboard() {
   const { data, isPending, error } = useOverview();
+  const showCost = useShowCost();
 
   if (error) return <p className="text-sm text-destructive">{error.message}</p>;
   if (isPending) {
@@ -71,6 +82,8 @@ export function Dashboard() {
   }
 
   const { totals, cost, waiting_on_you } = data;
+  const totalTokens = cost.by_job.reduce((n, j) => n + j.tokens, 0);
+  const totalCalls = cost.by_job.reduce((n, j) => n + j.calls, 0);
   const waiting = waiting_on_you.length;
 
   const first = waiting_on_you[0];
@@ -178,18 +191,30 @@ export function Dashboard() {
             tone={totals.needs_review > 0 ? "warning" : undefined}
             hint={totals.needs_review > 0 ? "the AI could not score these" : "none"}
           />
-          <Stat
-            icon={CircleDollarSign}
-            label="Estimated cost"
-            value={formatUsd(cost.total_usd)}
-            hint={cost.per_scored_candidate_usd !== null ? `${formatUsd(cost.per_scored_candidate_usd)} per candidate` : "no usage yet"}
-          />
+          {showCost ? (
+            <Stat
+              icon={CircleDollarSign}
+              label="Estimated cost"
+              value={formatUsd(cost.total_usd)}
+              hint={cost.per_scored_candidate_usd !== null ? `${formatUsd(cost.per_scored_candidate_usd)} per candidate` : "no usage yet"}
+            />
+          ) : (
+            <Stat
+              icon={Cpu}
+              label="AI tokens used"
+              value={formatTokens(totalTokens)}
+              hint={totalCalls > 0 ? plural(totalCalls, "AI call") : "no usage yet"}
+            />
+          )}
         </StatStrip>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <NeedsAttention />
-          <ChartCard title="AI spend by job" note={formatUsd(cost.total_usd)}>
-            <SpendByJob jobs={cost.by_job} />
+          <ChartCard
+            title={showCost ? "AI spend by job" : "AI usage by job"}
+            note={showCost ? formatUsd(cost.total_usd) : `${formatTokens(totalTokens)} tokens`}
+          >
+            <SpendByJob jobs={cost.by_job} showCost={showCost} />
           </ChartCard>
         </div>
 

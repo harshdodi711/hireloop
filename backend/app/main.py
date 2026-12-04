@@ -14,9 +14,16 @@ from app.core.auth import require_user
 from app.core.db import get_engine
 from app.core.errors import ConflictError, HireLoopError, InvalidDocumentError, NotFoundError
 from app.core.logging import configure_logging, log
+from app.core.quota import QuotaExceededError
+from app.core.unhandled import CatchUnhandledErrors
 from app.services.pipeline import RunManager, resume_interrupted
 
-_STATUS = {NotFoundError: 404, InvalidDocumentError: 422, ConflictError: 409}
+_STATUS = {
+    NotFoundError: 404,
+    InvalidDocumentError: 422,
+    ConflictError: 409,
+    QuotaExceededError: 429,
+}
 
 
 @asynccontextmanager
@@ -40,6 +47,8 @@ def create_app() -> FastAPI:
         description="Agentic hiring pipeline with evidence-cited screening.",
         lifespan=lifespan,
     )
+    # Added first so it sits inside CORS: a crash still reaches the browser, with CORS headers.
+    app.add_middleware(CatchUnhandledErrors)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=get_settings().cors_origin_list,

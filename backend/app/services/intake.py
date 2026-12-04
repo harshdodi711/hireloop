@@ -4,7 +4,6 @@ Turns are stateless: the browser sends the current rubric and the recent convers
 the updated rubric back. Nothing is stored until HR deploys, which saves an immutable `v1.0`.
 """
 
-import re
 import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -17,13 +16,11 @@ from app.core import llm
 from app.core import models as m
 from app.core.errors import ConflictError, NotFoundError, PermanentError
 from app.core.pricing import cost_usd
-from app.services import credits
 from app.services import rubric_spec as spec
 from app.services.rubric_spec import Issue, JobRequisitionRubric
 
 HISTORY_TURNS = 6  # fewer past turns = a smaller prompt; the rubric itself carries the state
 SOURCE_CHARS = 8000  # job description text sent to the model; the rest adds cost, not signal
-MIN_USEFUL_TOKENS = 1200  # below this a full rubric cannot be written at all
 # The whole rubric (~2k tokens) comes back every turn; the cheap model can afford it.
 INTAKE_MAX_TOKENS = 4000
 
@@ -80,8 +77,6 @@ async def turn(
     except Exception as exc:  # provider errors: show HR something readable, not a 500
         detail = str(exc).split(" To increase", 1)[0][:300]
         raise PermanentError(f"The AI model call failed: {detail}") from exc
-    finally:
-        credits.invalidate()  # the counter should show what this turn spent
     drafted = reply.rubric
     if rubric is None:
         # First draft: weights and execution controls are defaults by definition, whatever the
@@ -131,21 +126,7 @@ async def _ask_model(
             message=message.strip()[:4000],
         )
 
-    try:
-        return await call(INTAKE_MAX_TOKENS)
-    except Exception as exc:
-        # OpenRouter refuses a call whose maximum output the key cannot pay for, and says what it
-        # can afford. Retry once within that budget instead of failing the recruiter's turn.
-        found = re.search(r"can only afford (\d+)", str(exc))
-        if not found:
-            raise
-        affordable = int(found.group(1)) - 50
-        if affordable < MIN_USEFUL_TOKENS:
-            raise PermanentError(
-                "The AI credit on this key is too low to draft a rubric. Add credit at "
-                "openrouter.ai/credits and try again."
-            ) from exc
-        return await call(min(affordable, INTAKE_MAX_TOKENS))
+    return await call(INTAKE_MAX_TOKENS)
 
 
 async def deploy(

@@ -9,7 +9,7 @@ import { Stat, StatStrip } from "@/components/hl/stats";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Usage } from "@/lib/api/client";
-import { useUsage } from "@/lib/api/hooks";
+import { useShowCost, useUsage } from "@/lib/api/hooks";
 import { formatTokens, formatUsd, plural } from "@/lib/format";
 
 import { useCandidateLabel } from "./candidate-names";
@@ -25,6 +25,7 @@ const NODE_LABEL: Record<string, string> = {
 
 function CostSection({ usage }: { usage: Usage }) {
   const label = useCandidateLabel();
+  const showCost = useShowCost();
   const { total, by_node, by_candidate } = usage;
   const maxTokens = Math.max(...by_node.map((n) => n.input_tokens + n.output_tokens), 1);
 
@@ -32,7 +33,7 @@ function CostSection({ usage }: { usage: Usage }) {
     return (
       <EmptyState
         title="No AI calls yet"
-        description="Cost appears here as soon as the AI starts working. It is estimated from the amount of text each call processed."
+        description="Usage appears here as soon as the AI starts working: how much text each step processed."
       />
     );
   }
@@ -40,12 +41,30 @@ function CostSection({ usage }: { usage: Usage }) {
   return (
     <div className="space-y-8">
       <StatStrip>
-        <Stat label="Estimated cost" value={formatUsd(total.cost_usd)} hint="this job so far" />
-        <Stat
-          label="Per candidate"
-          value={usage.avg_cost_per_candidate === null ? "n/a" : formatUsd(usage.avg_cost_per_candidate)}
-          hint={`average over ${plural(by_candidate.length, "candidate")}`}
-        />
+        {showCost ? (
+          <>
+            <Stat label="Estimated cost" value={formatUsd(total.cost_usd)} hint="this job so far" />
+            <Stat
+              label="Per candidate"
+              value={usage.avg_cost_per_candidate === null ? "n/a" : formatUsd(usage.avg_cost_per_candidate)}
+              hint={`average over ${plural(by_candidate.length, "candidate")}`}
+            />
+          </>
+        ) : (
+          <Stat
+            label="Per candidate"
+            value={
+              by_candidate.length > 0
+                ? formatTokens(
+                    Math.round(
+                      by_candidate.reduce((n, c) => n + c.input_tokens + c.output_tokens, 0) / by_candidate.length,
+                    ),
+                  )
+                : "n/a"
+            }
+            hint={`tokens, average over ${plural(by_candidate.length, "candidate")}`}
+          />
+        )}
         <Stat
           label="Text processed"
           value={formatTokens(total.input_tokens + total.output_tokens)}
@@ -54,7 +73,7 @@ function CostSection({ usage }: { usage: Usage }) {
         <Stat label="AI calls" value={String(total.calls)} />
       </StatStrip>
 
-      {usage.unpriced_models.length > 0 && (
+      {showCost && usage.unpriced_models.length > 0 && (
         <p className="flex items-center gap-2 text-xs text-warning">
           <CircleAlert className="size-3.5" aria-hidden />
           No price on file for {usage.unpriced_models.join(", ")}: those calls show tokens but no cost.
@@ -70,7 +89,7 @@ function CostSection({ usage }: { usage: Usage }) {
                 <TableHead>Step</TableHead>
                 <TableHead className="w-24 text-right">Calls</TableHead>
                 <TableHead className="w-64">Text processed</TableHead>
-                <TableHead className="w-28 text-right">Cost</TableHead>
+                {showCost && <TableHead className="w-28 text-right">Cost</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -93,7 +112,7 @@ function CostSection({ usage }: { usage: Usage }) {
                         <span className="num w-12 text-right text-xs text-muted-foreground">{formatTokens(tokens)}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="num text-right">{formatUsd(n.cost_usd)}</TableCell>
+                    {showCost && <TableCell className="num text-right">{formatUsd(n.cost_usd)}</TableCell>}
                   </TableRow>
                 );
               })}
@@ -112,7 +131,7 @@ function CostSection({ usage }: { usage: Usage }) {
                   <TableHead>Candidate</TableHead>
                   <TableHead className="w-24 text-right">Calls</TableHead>
                   <TableHead className="w-28 text-right">Text</TableHead>
-                  <TableHead className="w-28 text-right">Cost</TableHead>
+                  {showCost && <TableHead className="w-28 text-right">Cost</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -121,7 +140,7 @@ function CostSection({ usage }: { usage: Usage }) {
                     <TableCell className="font-medium">{label(c.candidate_id)}</TableCell>
                     <TableCell className="num text-right">{c.calls}</TableCell>
                     <TableCell className="num text-right">{formatTokens(c.input_tokens + c.output_tokens)}</TableCell>
-                    <TableCell className="num text-right">{formatUsd(c.cost_usd)}</TableCell>
+                    {showCost && <TableCell className="num text-right">{formatUsd(c.cost_usd)}</TableCell>}
                   </TableRow>
                 ))}
               </TableBody>
@@ -131,7 +150,9 @@ function CostSection({ usage }: { usage: Usage }) {
       )}
 
       <p className="text-xs text-muted-foreground">
-        Estimated from list prices; your provider&apos;s bill may differ.{" "}
+        {showCost
+          ? "Estimated from list prices; your provider's bill may differ. "
+          : "Token counts as reported by the model provider; free tiers and local models have no dollar cost. "}
         {usage.langfuse_enabled
           ? "Every call is also traced in Langfuse, tagged with this job and candidate. "
           : "Add Langfuse keys to also get a full trace of every call. "}
