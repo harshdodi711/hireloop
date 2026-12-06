@@ -11,15 +11,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def model_provider(model: str) -> str | None:
-    """The LangChain provider in "provider:model", or None for a bare OpenAI-compatible name.
-
-    A colon after the first "/" is part of the name, as in OpenRouter's "vendor/model:free".
-    """
-    prefix, sep, _ = model.partition(":")
-    return prefix if sep and "/" not in prefix else None
-
-
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=(REPO_ROOT / ".env", ".env"),
@@ -44,25 +35,18 @@ class Settings(BaseSettings):
     # Database (SQLAlchemy URL, psycopg 3 driver)
     database_url: str = "postgresql+psycopg://hireloop:hireloop@localhost:5432/hireloop"
 
-    # LLM. A model is either "provider:model" (e.g. "groq:openai/gpt-oss-20b",
-    # "google_genai:gemini-2.5-flash"): LangChain loads that provider's integration, which reads
-    # its own key (GROQ_API_KEY, GOOGLE_API_KEY, ...). Or a bare name (e.g. "openai/gpt-4.1"):
-    # sent to the OpenAI-compatible API below, OpenRouter by default.
-    openrouter_api_key: SecretStr = SecretStr("")
-    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    # LLM: Gemini through LangChain. Models are "google_genai:<model>"; the key is GOOGLE_API_KEY
+    # (read from the environment by the integration).
     # For reasoning models (e.g. gpt-oss): "low" keeps reasoning from eating the output budget.
     reasoning_effort: Literal["", "low", "medium", "high"] = ""
-    # Pace calls per model to stay under a provider's free-tier limit (0 = no pacing). Groq's
-    # free tier allows ~8k tokens/minute per model and a screening call is ~3k: use 2.
+    # Pace calls per model to stay under a provider's free-tier limit (0 = no pacing). Free
+    # tiers need it.
     llm_requests_per_minute: float = Field(default=0, ge=0)
     # A soft daily cap on tokens, shown as "used of budget" in the UI (0 = no budget). Providers
-    # with no balance API (Groq) cannot say what is left, so the app counts its own usage.
+    # with no balance API cannot say what is left, so the app counts its own usage.
     llm_daily_token_budget: int = Field(default=0, ge=0)
-    # Local models via Ollama ("ollama:qwen3:4b"). OLLAMA_HOST picks the server (default
-    # http://localhost:11434). Context window in tokens: a resume, the rubric and the answer.
-    ollama_num_ctx: int = 8192
-    model_fast: str = "openai/gpt-4.1-mini"  # screening: many calls, keep cheap
-    model_strong: str = "openai/gpt-4.1"  # rubric + critic: few calls, need judgment
+    model_fast: str = "google_genai:gemini-3.5-flash-lite"  # screening: many calls, keep cheap
+    model_strong: str = "google_genai:gemini-3.5-flash"  # rubric + critic: few calls, need judgment
 
     max_output_tokens: int = 2000  # caps the length of each call's reply
     screening_concurrency: int = Field(default=4, ge=1, description="Parallel screening calls")
@@ -97,8 +81,8 @@ class Settings(BaseSettings):
     # Embeddings. "fake" = deterministic hash vectors for tests and offline dev.
     # "google_genai" = Gemini's free embeddings (GOOGLE_API_KEY,
     # EMBEDDING_MODEL=gemini-embedding-001).
-    embeddings_provider: Literal["openrouter", "google_genai", "fake"] = "openrouter"
-    embedding_model: str = "openai/text-embedding-3-small"
+    embeddings_provider: Literal["google_genai", "fake"] = "google_genai"
+    embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 1536
 
     # Retrieval
@@ -138,7 +122,7 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    # Settings reads .env itself, but provider integrations (GROQ_API_KEY, GOOGLE_API_KEY) and
+    # Settings reads .env itself, but provider integrations (GOOGLE_API_KEY) and
     # Langfuse read the process environment: export .env there too. Real env vars still win.
     load_dotenv(REPO_ROOT / ".env", override=False)
     return Settings()

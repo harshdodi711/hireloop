@@ -95,26 +95,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/intake/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Validate
-         * @description Pre-flight checks and the compiled criteria, without saving anything.
-         */
-        post: operations["validate_intake_validate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/intake/deploy": {
         parameters: {
             query?: never;
@@ -1139,25 +1119,6 @@ export interface components {
              */
             detail: string;
         };
-        /** ModelLimits */
-        ModelLimits: {
-            /** Model */
-            model: string;
-            /** Limit Tokens */
-            limit_tokens: number | null;
-            /** Remaining Tokens */
-            remaining_tokens: number | null;
-            /** Reset Tokens */
-            reset_tokens: string | null;
-            /** Limit Requests */
-            limit_requests: number | null;
-            /** Remaining Requests */
-            remaining_requests: number | null;
-            /** Reset Requests */
-            reset_requests: string | null;
-            /** Updated At */
-            updated_at: string | null;
-        };
         /** NeedsReview */
         NeedsReview: {
             /**
@@ -1253,8 +1214,6 @@ export interface components {
             calls_today: number;
             /** Daily Budget */
             daily_budget: number | null;
-            /** Limits */
-            limits: components["schemas"]["ModelLimits"][];
         };
         /** RankInfo */
         RankInfo: {
@@ -1485,20 +1444,6 @@ export interface components {
             /** Langfuse Enabled */
             langfuse_enabled: boolean;
         };
-        /** ValidateOut */
-        ValidateOut: {
-            /** Issues */
-            issues: components["schemas"]["Issue"][];
-            /** Total Weight */
-            total_weight: number;
-            /**
-             * Criteria
-             * @description What screening will score on
-             */
-            criteria: {
-                [key: string]: unknown;
-            }[];
-        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1670,39 +1615,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TurnResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    validate_intake_validate_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JobRequisitionRubric"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidateOut"];
                 };
             };
             /** @description Validation Error */

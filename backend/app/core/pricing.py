@@ -21,8 +21,6 @@ def has_price(model: str) -> bool:
 
 def cost_usd(model: str, input_tokens: int, output_tokens: int) -> float | None:
     """Estimated cost of one call, or None when the model's price is unknown."""
-    if model.startswith("ollama:"):
-        return 0.0  # runs on this machine
     price = PRICES_PER_MILLION.get(model)
     if price is None:
         return None

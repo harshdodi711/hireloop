@@ -39,12 +39,6 @@ class ParsedJD(BaseModel):
     markdown: str
 
 
-class ValidateOut(BaseModel):
-    issues: list[Issue]
-    total_weight: int
-    criteria: list[dict[str, Any]] = Field(description="What screening will score on")
-
-
 class DeployIn(BaseModel):
     rubric: JobRequisitionRubric
     source: str | None = Field(default=None, max_length=20000)
@@ -101,16 +95,6 @@ async def intake_turn(body: TurnIn, session: AsyncSession = Depends(get_session)
         rubric=body.rubric,
         history=body.history,
         source=body.source,
-    )
-
-
-@router.post("/validate", response_model=ValidateOut)
-async def validate(rubric: JobRequisitionRubric) -> ValidateOut:
-    """Pre-flight checks and the compiled criteria, without saving anything."""
-    return ValidateOut(
-        issues=spec.validate(rubric),
-        total_weight=spec.total_weight(rubric),
-        criteria=spec.compile_criteria(rubric),
     )
 
 

@@ -152,7 +152,7 @@ def rebalance(r: JobRequisitionRubric) -> JobRequisitionRubric:
     """
     r = r.model_copy(deep=True)
     for c in r.custom_criteria:
-        c.weight = max(0, min(100, c.weight))
+        c.weight = _clamp(c.weight, 0, 100)
     w = r.weights
     cats = [max(0, w.technical), max(0, w.domain), max(0, w.impact)]
     custom = sum(c.weight for c in r.custom_criteria)
@@ -191,6 +191,10 @@ def _dedupe[T: BaseModel](items: Iterable[T], key: str) -> list[T]:
     return out
 
 
+def _clamp(value: int, low: int, high: int) -> int:
+    return max(low, min(high, value))
+
+
 def normalise(
     r: JobRequisitionRubric, previous: JobRequisitionRubric | None = None
 ) -> JobRequisitionRubric:
@@ -201,14 +205,14 @@ def normalise(
     """
     r = r.model_copy(deep=True)
     role = r.role
-    role.experience_min = max(0, min(40, role.experience_min))
+    role.experience_min = _clamp(role.experience_min, 0, 40)
     if role.experience_max is not None:
-        role.experience_max = max(0, min(50, role.experience_max))
+        role.experience_max = _clamp(role.experience_max, 0, 50)
     if role.work_model != "hybrid":
         role.hybrid_days = None
     role.locations = [loc.strip() for loc in role.locations if loc.strip()]
     if role.max_notice_days is not None:
-        role.max_notice_days = max(0, min(365, role.max_notice_days))
+        role.max_notice_days = _clamp(role.max_notice_days, 0, 365)
 
     knockouts = _dedupe(r.knockouts, "id")
     present = {k.id for k in knockouts}
@@ -224,9 +228,10 @@ def normalise(
             k.custom = True
             if not k.id.startswith("custom-"):
                 k.id = f"custom-{_slug(k.label or k.rule)}"
-    builtins = [k for k in knockouts if k.id in BUILTIN_KNOCKOUTS]
-    builtins.sort(key=lambda k: list(BUILTIN_KNOCKOUTS).index(k.id))
-    r.knockouts = builtins + [k for k in knockouts if k.id not in BUILTIN_KNOCKOUTS]
+    order = list(BUILTIN_KNOCKOUTS)
+    r.knockouts = sorted(
+        knockouts, key=lambda k: order.index(k.id) if k.id in order else len(order)
+    )
 
     r.must_have = _dedupe(r.must_have, "name")
     must = {s.name.strip().lower() for s in r.must_have}
@@ -236,8 +241,8 @@ def normalise(
     r.red_flags = _dedupe(r.red_flags, "label")
 
     c = r.controls
-    c.shortlist_size = max(1, min(50, c.shortlist_size))
-    c.min_score = max(0, min(100, c.min_score))
+    c.shortlist_size = _clamp(c.shortlist_size, 1, 50)
+    c.min_score = _clamp(c.min_score, 0, 100)
 
     suggested = {s for s in r.suggested if s in SUGGESTABLE}
     if previous is not None:

@@ -6,18 +6,14 @@ import { useQuota } from "@/lib/api/hooks";
 
 const PROVIDERS: Record<string, string> = {
   google_genai: "Gemini",
-  groq: "Groq",
-  ollama: "Ollama (local)",
-  openai: "OpenAI",
-  anthropic: "Anthropic",
 };
 
-/** "groq:openai/gpt-oss-20b" -> { provider: "Groq", model: "gpt-oss-20b" }. A bare name is OpenRouter's. */
+/** "google_genai:gemini-3.5-flash" -> { provider: "Gemini", model: "gemini-3.5-flash" }. */
 export function describeModel(name: string): { provider: string; model: string } {
   const colon = name.indexOf(":");
   const prefix = colon > 0 ? name.slice(0, colon) : "";
   const isProvider = prefix !== "" && !prefix.includes("/");
-  const provider = isProvider ? (PROVIDERS[prefix] ?? prefix) : "OpenRouter";
+  const provider = isProvider ? (PROVIDERS[prefix] ?? prefix) : "Unknown";
   const rest = isProvider ? name.slice(colon + 1) : name;
   return { provider, model: rest.split("/").pop() ?? rest };
 }

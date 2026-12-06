@@ -1,7 +1,7 @@
 """The single entry point for model calls.
 
 Every agent uses `structured_call`: it loads a versioned prompt file, calls the right model
-tier through LangChain (OpenRouter, or any provider it supports), validates the output
+tier through LangChain (Gemini), validates the output
 against a Pydantic schema and records tokens.
 """
 
@@ -18,29 +18,20 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import RunnableConfig
-from langchain_openai import OpenAIEmbeddings
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings, model_provider
-from app.core.errors import PermanentError
+from app.config import get_settings
+from app.core.errors import PermanentError, QuotaExceededError, is_quota_error, quota_message
 from app.core.logging import log
 from app.core.models import LlmUsage
 from app.core.observability import langfuse_callbacks
-from app.core.quota import QuotaExceededError, is_quota_error, make_async_client, quota_message
 
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
 Tier = Literal["fast", "strong"]
 
 
 # ---------- models ----------
-
-
-# How each provider is asked for JSON, where LangChain's default is not the reliable one. Groq's
-# default (a tool call) is validated server-side and rejected outright on a near miss (4.5 for an
-# int); its json_schema mode constrains the output to the schema instead.
-# Gemini (google_genai) and Ollama already default to json_schema.
-STRUCTURED_METHOD: dict[str, str] = {"groq": "json_schema"}
 
 
 def _model_name(tier: Tier) -> str:
@@ -73,40 +64,15 @@ def get_chat_model(tier: Tier = "fast") -> BaseChatModel:
     }
     if limiter := _rate_limiter(name):
         common["rate_limiter"] = limiter
-    provider = model_provider(name)
-    if provider == "ollama":
-        # A local model: no API key, no per-minute limit. Ollama names the output cap num_predict
-        # and its default context (4k) is too small for a resume plus a rubric. Thinking is off
-        # unless asked for: on a small GPU it costs more time than it buys in accuracy.
-        return init_chat_model(
-            name,
-            temperature=0,
-            num_predict=s.max_output_tokens,
-            num_ctx=s.ollama_num_ctx,
-            reasoning=bool(s.reasoning_effort),
-            keep_alive="30m",
-        )
     if s.reasoning_effort:
         common["reasoning_effort"] = s.reasoning_effort
-    if provider:
-        # "groq:...", "google_genai:...": LangChain's own integration, with its own API key.
-        if provider == "groq":
-            # Groq has no balance API; its replies carry the limits that are left (core/quota.py).
-            common["http_async_client"] = make_async_client(name)
-        return init_chat_model(name, **common)
-    return init_chat_model(
-        model=name,
-        model_provider="openai",  # OpenRouter (or any OpenAI-compatible API)
-        base_url=s.openrouter_base_url,
-        api_key=s.openrouter_api_key.get_secret_value(),
-        **common,
-    )
+    return init_chat_model(name, **common)
 
 
 def _output_cap_field(model: BaseChatModel) -> str:
     """Each integration names the output-token cap differently."""
     fields = type(model).model_fields
-    for name in ("num_predict", "max_output_tokens", "max_tokens"):  # Ollama, Gemini, OpenAI/Groq
+    for name in ("max_output_tokens", "max_tokens"):  # Gemini, OpenAI
         if name in fields:
             return name
     return "max_tokens"
@@ -138,22 +104,12 @@ def get_embeddings() -> Embeddings:
     s = get_settings()
     if s.embeddings_provider == "fake":
         return HashEmbeddings(s.embedding_dim)
-    if s.embeddings_provider == "google_genai":
-        from langchain_google_genai import GoogleGenerativeAIEmbeddings
+    from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
-        # Free tier, reads GOOGLE_API_KEY. gemini-embedding-001 can shorten its vectors to fit
-        # the existing column; retrieval uses cosine distance, so they need no re-normalising.
-        return GoogleGenerativeAIEmbeddings(
-            model=s.embedding_model, output_dimensionality=s.embedding_dim
-        )
-    return OpenAIEmbeddings(
-        model=s.embedding_model,
-        openai_api_base=s.openrouter_base_url,
-        openai_api_key=s.openrouter_api_key,
-        dimensions=s.embedding_dim,
-        check_embedding_ctx_length=False,  # OpenRouter takes raw text, not token ids
-        chunk_size=64,
-        max_retries=3,
+    # Free tier, reads GOOGLE_API_KEY. gemini-embedding-001 can shorten its vectors to fit the
+    # existing column; retrieval uses cosine distance, so they need no re-normalising.
+    return GoogleGenerativeAIEmbeddings(
+        model=s.embedding_model, output_dimensionality=s.embedding_dim
     )
 
 
@@ -197,9 +153,7 @@ async def structured_call[M: BaseModel](
     base = get_chat_model(tier)
     if max_tokens is not None:
         base = base.model_copy(update={_output_cap_field(base): max_tokens})
-    method = STRUCTURED_METHOD.get(model_provider(_model_name(tier)) or "")
-    kwargs: dict[str, Any] = {"method": method} if method else {}
-    model = base.with_structured_output(schema, include_raw=True, **kwargs)
+    model = base.with_structured_output(schema, include_raw=True)
     messages = [SystemMessage(system), HumanMessage(user_tpl.format(**variables))]
     config: RunnableConfig = {
         "callbacks": langfuse_callbacks(),
@@ -226,8 +180,7 @@ async def structured_call[M: BaseModel](
                     job_id=job_id,
                     candidate_id=candidate_id,
                     node=node or prompt_name,
-                    # The configured name ("groq:openai/gpt-oss-20b"): not every integration
-                    # has .model_name (Gemini and Ollama only have .model).
+                    # The configured name: not every integration has .model_name.
                     model=_model_name(tier),
                     input_tokens=usage.get("input_tokens", 0),
                     output_tokens=usage.get("output_tokens", 0),

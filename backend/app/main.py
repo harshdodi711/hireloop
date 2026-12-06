@@ -12,9 +12,14 @@ from app.api.routes import auth, evals, health, intake, jobs, overview, pipeline
 from app.config import get_settings
 from app.core.auth import require_user
 from app.core.db import get_engine
-from app.core.errors import ConflictError, HireLoopError, InvalidDocumentError, NotFoundError
+from app.core.errors import (
+    ConflictError,
+    HireLoopError,
+    InvalidDocumentError,
+    NotFoundError,
+    QuotaExceededError,
+)
 from app.core.logging import configure_logging, log
-from app.core.quota import QuotaExceededError
 from app.core.unhandled import CatchUnhandledErrors
 from app.services.pipeline import RunManager, resume_interrupted
 
