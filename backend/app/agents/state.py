@@ -77,5 +77,4 @@ class PipelineState(TypedDict, total=False):
     shortlist_approval_id: str
     shortlist_payload: dict[str, Any]
     shortlist: list[str]  # candidate ids the recruiter approved
-    outreach_ids: list[str]  # outreach approvals drafted for the shortlist
-    approved_outreach: list[str]  # outreach approvals the recruiter approved
+    interview_kit_ids: list[str]  # prepared AI interview handoff records for the shortlist

@@ -7,7 +7,7 @@ export const STAGE_LABEL: Record<CandidateStage, string> = {
   screening: "Scored",
   needs_review: "Needs review",
   shortlisted: "Shortlisted",
-  interview: "Invited",
+  interview: "Ready for AI Interview",
   rejected: "Rejected",
 };
 
@@ -16,14 +16,14 @@ export const STAGE_HINT: Record<CandidateStage, string> = {
   screening: "Scored by the AI, with a quote from the resume behind each score.",
   needs_review: "The AI could not score this resume reliably. Read it yourself and decide.",
   shortlisted: "You chose this candidate to interview.",
-  interview: "An interview invitation has been sent.",
+  interview: "Shortlisted with tailored questions prepared for the AI Interview Avatar.",
   rejected: "Rejected.",
 };
 
 export const APPROVAL_LABEL = {
   rubric: "Review the criteria",
   shortlist: "Choose the shortlist",
-  outreach: "Approve interview emails",
+  outreach: "AI interview prep",
 } as const;
 
 export type Match = { label: string; tone: "success" | "ai" | "warning" | "neutral" };

@@ -392,7 +392,7 @@ export interface paths {
         put?: never;
         /**
          * Decide
-         * @description Answer the pending approval: the rubric, the shortlist or the outreach emails.
+         * @description Answer the pending approval: the rubric or the shortlist.
          */
         post: operations["decide_jobs__job_id__pipeline_decision_post"];
         delete?: never;
@@ -629,6 +629,10 @@ export interface components {
             } | null;
             /** Interview Questions */
             interview_questions: components["schemas"]["InterviewQuestionOut"][];
+            /** Interview Session Id */
+            interview_session_id?: string | null;
+            /** Interview Status */
+            interview_status?: string | null;
         };
         /** CandidateEvaluation */
         CandidateEvaluation: {
@@ -774,7 +778,6 @@ export interface components {
          *
          *     Rubric: `approved`, optionally edited `criteria`, or `feedback` when rejecting.
          *     Shortlist: `approved`, optionally `candidate_ids` to override the suggestion.
-         *     Outreach: `approved` applies to every draft unless `outreach` decides them one by one.
          */
         DecisionIn: {
             /** Approved */
@@ -794,8 +797,6 @@ export interface components {
              * @description Shortlist override; omit to accept the suggestion
              */
             candidate_ids?: string[] | null;
-            /** Outreach */
-            outreach?: components["schemas"]["OutreachDecision"][] | null;
         };
         /** DeployIn */
         DeployIn: {
@@ -1179,26 +1180,6 @@ export interface components {
             cost_usd: number;
             /** Node */
             node: string;
-        };
-        /** OutreachDecision */
-        OutreachDecision: {
-            /**
-             * Approval Id
-             * Format: uuid
-             */
-            approval_id: string;
-            /** Approved */
-            approved: boolean;
-            /**
-             * Subject
-             * @description Edited subject
-             */
-            subject?: string | null;
-            /**
-             * Body
-             * @description Edited email body
-             */
-            body?: string | null;
         };
         /** OverviewCost */
         OverviewCost: {

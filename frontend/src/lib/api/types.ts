@@ -39,24 +39,7 @@ export interface InterviewQuestion {
   why: string;
 }
 
-export interface OutreachDraft {
-  approval_id: string;
-  candidate_id: string;
-  display_name: string;
-  to: string | null;
-  subject: string;
-  body: string;
-  slot: { start: string; end: string };
-  questions: InterviewQuestion[];
-  issues: string[];
-}
-
-export interface OutreachPending {
-  kind: "outreach";
-  drafts: OutreachDraft[];
-}
-
-export type PendingApproval = RubricPending | ShortlistPending | OutreachPending;
+export type PendingApproval = RubricPending | ShortlistPending;
 
 export type Phase =
   | "idle"
@@ -65,8 +48,6 @@ export type Phase =
   | "screening"
   | "shortlist_approval"
   | "interview_kit"
-  | "outreach_approval"
-  | "sending"
   | "done"
   | "failed";
 
@@ -83,7 +64,7 @@ export interface Snapshot {
   job_id: string;
   status: JobStatus;
   phase: Phase;
-  pending_kind: "rubric" | "shortlist" | "outreach" | null;
+  pending_kind: "rubric" | "shortlist" | null;
   candidates_total: number;
   candidates_scored: number;
   candidates_needs_review: number;

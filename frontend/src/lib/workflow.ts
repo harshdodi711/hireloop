@@ -57,26 +57,17 @@ export function deriveSteps(s: Snapshot | null): Step[] {
 
   const screeningDone = has(snap, "ranked");
   const screening: StepState = screeningDone ? "done" : phase === "screening" ? "running" : "pending";
-  const checked = snap.github_checked;
-  const githubState: StepState = screeningDone
-    ? checked > 0
-      ? "done"
-      : "skipped"
-    : screening === "running"
-      ? "running"
-      : "pending";
 
   const chosen = Number((snap.milestones.shortlist_decided as { chosen?: number } | undefined)?.chosen ?? 0);
   const shortlistDecided = has(snap, "shortlist_decided");
   const shortlist: StepState = shortlistDecided ? "done" : phase === "shortlist_approval" ? "waiting" : "pending";
 
-  const kit: StepState = has(snap, "drafted") ? "done" : phase === "interview_kit" ? "running" : "pending";
-  const outreachApproval: StepState = has(snap, "outreach_decided")
-    ? "done"
-    : phase === "outreach_approval"
-      ? "waiting"
-      : "pending";
-  const send: StepState = has(snap, "sent") ? "done" : phase === "sending" ? "running" : "pending";
+  const kit: StepState =
+    has(snap, "interview_ready") || has(snap, "drafted")
+      ? "done"
+      : phase === "interview_kit"
+        ? "running"
+        : "pending";
 
   const steps: Step[] = [
     {
@@ -112,17 +103,6 @@ export function deriveSteps(s: Snapshot | null): Step[] {
                 ? "No scores needed a retry"
                 : undefined,
         },
-        {
-          id: "github",
-          title: "GitHub check",
-          state: githubState,
-          detail:
-            checked > 0
-              ? `${checked} profile${checked === 1 ? "" : "s"} used as evidence`
-              : screeningDone
-                ? "Skipped (no GitHub token, or no profile found)"
-                : undefined,
-        },
       ],
     },
     {
@@ -135,24 +115,10 @@ export function deriveSteps(s: Snapshot | null): Step[] {
     },
     {
       id: "kit",
-      title: "Interview questions and emails",
-      description: "Five questions per candidate and a drafted invitation.",
+      title: "Prepare AI interview scripts",
+      description: "Five tailored questions per shortlisted candidate, ready for the AI Interview Agent.",
       actor: "ai",
       state: skippedIfEnded(kit),
-    },
-    {
-      id: "outreach_approval",
-      title: "Email approval",
-      description: "You approve each email before anything is sent.",
-      actor: "human",
-      state: skippedIfEnded(outreachApproval),
-    },
-    {
-      id: "send",
-      title: "Send invites",
-      description: "Sends the approved emails with a calendar invite.",
-      actor: "tool",
-      state: skippedIfEnded(send),
     },
   ];
 

@@ -55,7 +55,7 @@ export function deriveJourney(input: JourneyInput): { steps: JourneyStep[]; next
   const scoringDone = has(ms, "ranked");
   const shortlistDone = has(ms, "shortlist_decided");
   const shortlisted = Number((ms.shortlist_decided as { chosen?: number } | undefined)?.chosen ?? 0);
-  const emailsDone = has(ms, "outreach_decided");
+  const interviewsReady = has(ms, "interview_ready") || has(ms, "drafted");
 
   const steps: JourneyStep[] = [
     {
@@ -81,15 +81,13 @@ export function deriveJourney(input: JourneyInput): { steps: JourneyStep[]; next
       state: shortlistDone ? "done" : phase === "shortlist_approval" ? "waiting" : "upcoming",
     },
     {
-      id: "emails",
-      label: "Approve emails",
-      state: emailsDone
+      id: "interviews",
+      label: "Prepare AI interviews",
+      state: interviewsReady
         ? "done"
-        : phase === "outreach_approval"
-          ? "waiting"
-          : phase === "interview_kit" || phase === "sending"
-            ? "current"
-            : "upcoming",
+        : phase === "interview_kit"
+          ? "current"
+          : "upcoming",
     },
     { id: "done", label: "Done", state: ended ? "done" : "upcoming" },
   ];
@@ -103,12 +101,12 @@ export function deriveJourney(input: JourneyInput): { steps: JourneyStep[]; next
     if (active) active.state = "failed";
   }
 
-  return { steps, next: nextStep(input, { shortlisted, emailsDone }) };
+  return { steps, next: nextStep(input, { shortlisted, interviewsReady }) };
 }
 
 function nextStep(
   { phase, total, scored, needsReview, milestones: ms }: JourneyInput,
-  { shortlisted, emailsDone }: { shortlisted: number; emailsDone: boolean },
+  { shortlisted, interviewsReady }: { shortlisted: number; interviewsReady: boolean },
 ): NextStepModel {
   const reviewNote =
     needsReview > 0
@@ -160,21 +158,8 @@ function nextStep(
     case "interview_kit":
       return {
         tone: "working",
-        title: "Preparing interview questions and emails…",
-        body: "The AI is writing five questions per shortlisted candidate and drafting invitation emails. Nothing is sent.",
-      };
-    case "outreach_approval":
-      return {
-        tone: "you",
-        title: "Approve the interview emails",
-        body: "Read each email, edit it if you like, and switch off anyone you do not want to contact. Nothing is sent until you confirm.",
-        action: { label: "Review emails", kind: "approvals" },
-      };
-    case "sending":
-      return {
-        tone: "working",
-        title: "Sending the approved emails…",
-        body: "Each email goes out with a calendar invite attached.",
+        title: "Preparing AI interview questions…",
+        body: "The AI is writing five tailored questions per shortlisted candidate for the AI Interview Agent.",
       };
     case "failed":
       return {
@@ -197,16 +182,14 @@ function nextStep(
         return {
           tone: "done",
           title: "You rejected the shortlist, so the run ended",
-          body: "No interview emails were created. Scores and evidence are still available under Candidates.",
+          body: "No AI interview kits were created. Scores and evidence are still available under Candidates.",
           action: { label: "View candidates", kind: "candidates" },
         };
       }
       return {
         tone: "done",
-        title: emailsDone ? "All done" : "Finished",
-        body: `${shortlisted} candidate${shortlisted === 1 ? "" : "s"} shortlisted. ${
-          has(ms, "sent") ? "Interview invitations have been sent." : "No invitations were sent."
-        }` + reviewNote,
+        title: interviewsReady ? "AI interviews ready" : "Finished",
+        body: `${shortlisted} candidate${shortlisted === 1 ? "" : "s"} shortlisted with tailored questions ready for the AI Interview Agent.` + reviewNote,
         action: { label: "View candidates", kind: "candidates" },
       };
     }

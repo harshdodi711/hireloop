@@ -24,8 +24,6 @@ _PHASE_BY_NODE = {
     "rank": "screening",
     "approve_shortlist": "shortlist_approval",
     "interview_kit": "interview_kit",
-    "approve_outreach": "outreach_approval",
-    "send_outreach": "sending",
 }
 
 
@@ -104,10 +102,6 @@ async def candidate_detail(
 
     weight = {c["name"]: c["weight"] for c in criteria}
     must = {c["name"]: bool(c.get("must_have")) for c in criteria}
-    github = None
-    if candidate.github_username:
-        row = await session.get(m.GithubProfile, candidate.github_username.lower())
-        github = row.data if row is not None and row.found else None
 
     outreach = await session.scalars(
         select(m.Approval).where(
@@ -115,9 +109,13 @@ async def candidate_detail(
         )
     )
     questions: list[dict[str, Any]] = []
+    interview_session_id: str | None = None
+    interview_status: str | None = None
     for a in outreach.all():
         if a.payload.get("candidate_id") == str(candidate_id):
             questions = a.payload.get("questions", [])
+            interview_session_id = a.payload.get("session_id")
+            interview_status = a.payload.get("interview_status")
 
     doc = (
         await session.execute(
@@ -151,8 +149,10 @@ async def candidate_detail(
         "chunks": [
             {"id": c.id, "section": c.section, "page": c.page, "text": c.text} for c in chunks
         ],
-        "github": github,
+        "github": None,
         "interview_questions": questions,
+        "interview_session_id": interview_session_id,
+        "interview_status": interview_status,
     }
 
 
@@ -193,8 +193,6 @@ async def snapshot(
     for a in reversed(audit):  # oldest first, so the latest overwrites
         if a.target == f"job:{job_id}":
             milestones[a.action] = a.detail
-    if any(a.action == "sent" for a in audit):
-        milestones["sent"] = {}
     names = {f"candidate:{c.id}": c.display_name for c in candidates}
     return {
         "job_id": str(job_id),
@@ -210,7 +208,7 @@ async def snapshot(
         "critic_retries": sum(
             max(0, int(a.detail.get("critic_attempts", 1)) - 1) for a in screened
         ),
-        "github_checked": sum(1 for a in screened if a.detail.get("github")),
+        "github_checked": 0,
         "activity": [
             {
                 "at": a.created_at.isoformat(),

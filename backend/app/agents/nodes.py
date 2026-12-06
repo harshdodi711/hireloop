@@ -36,7 +36,6 @@ from app.core.llm import load_prompt
 from app.core.logging import log
 from app.rag.retrieve import search
 from app.services import jobs as jobs_svc
-from app.tools.github import get_github_profile, profile_text
 
 CHUNKS_PER_CRITERION = 3
 SCREEN_ATTEMPTS = 3
@@ -208,7 +207,7 @@ def route_after_approval(state: PipelineState) -> list[Send] | str:
 
 @dataclass(frozen=True)
 class Source:
-    """Text the model may cite: a resume chunk or the candidate's public GitHub profile."""
+    """Text the model may cite: a resume chunk."""
 
     label: str
     text: str
@@ -237,14 +236,6 @@ async def _gather_sources(
             sources.setdefault(str(h.chunk_id), Source(f"{h.section}, page {h.page}", h.text))
     if not sources:
         raise PermanentError("no resume text to screen")
-
-    if get_settings().github_enabled and candidate.github_username:
-        result = await get_github_profile(candidate.github_username)
-        if result.ok and result.data.get("found"):
-            sid = f"github:{result.data['username']}"
-            sources[sid] = Source("GitHub public profile", profile_text(result.data))
-        elif not result.ok:
-            log.info("github_unavailable", candidate_id=str(candidate.id), error=result.error)
     return sources
 
 
@@ -340,7 +331,6 @@ async def _screen_once(
                 criteria=len(rows),
                 critic_attempts=attempt,
                 critic_lowered=lowered,
-                github=any(sid.startswith("github:") for sid in sources),
             )
         )
         return len(rows)

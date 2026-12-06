@@ -19,8 +19,7 @@ const NODE_LABEL: Record<string, string> = {
   draft_rubric: "Drafting criteria",
   screen_candidate: "Scoring candidates",
   critic: "Checking quotes",
-  interview_kit: "Interview questions",
-  draft_email: "Writing emails",
+  interview_kit: "AI interview scripts",
 };
 
 function CostSection({ usage }: { usage: Usage }) {

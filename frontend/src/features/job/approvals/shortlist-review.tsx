@@ -43,7 +43,7 @@ export function ShortlistReview({ jobId, pending }: { jobId: string; pending: Sh
         <div>
           <h2 className="text-sm font-semibold">Choose who to interview</h2>
           <p className="text-xs text-muted-foreground">
-            Ticked candidates get interview questions and an invitation draft. Click a name to see why
+            Ticked candidates move to the AI Interview queue and get 5 tailored questions. Click a name to see why
             they scored that way.
           </p>
         </div>
@@ -181,7 +181,7 @@ export function ShortlistReview({ jobId, pending }: { jobId: string; pending: Sh
         open={rejecting}
         onOpenChange={setRejecting}
         title="Reject the whole shortlist?"
-        description="The run ends here. No interview kits or emails are created. Scores and evidence stay available."
+        description="The run ends here. No AI interview scripts are created. Scores and evidence stay available."
         confirmLabel="Reject and end run"
         destructive
         pending={decide.isPending}

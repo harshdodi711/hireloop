@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Briefcase, CircleDollarSign, Cpu, FileText, ListChecks, Plus, Send, TriangleAlert, Users } from "lucide-react";
+import { ArrowRight, Bot, Briefcase, CircleDollarSign, Cpu, FileText, ListChecks, Plus, TriangleAlert, Users } from "lucide-react";
 import Link from "next/link";
 
 import { AgentPipeline, HeroIllustration } from "@/components/hl/illustrations";
@@ -19,7 +19,7 @@ import { formatTokens, formatUsd, plural } from "@/lib/format";
 const HOW = [
   { icon: FileText, title: "Add a job and resumes", body: "Describe the role and upload PDFs. Names and contact details are masked before the AI reads anything." },
   { icon: ListChecks, title: "The AI scores, you approve", body: "It drafts criteria, scores every candidate with a quote from the resume, and asks you before each decision." },
-  { icon: Send, title: "Interview the best", body: "Approve a shortlist, then approve each interview email. Nothing is sent without you." },
+  { icon: Bot, title: "AI interviews the best", body: "Approve a shortlist and the AI prepares tailored questions for your AI Interview Agent." },
 ];
 
 function greeting() {

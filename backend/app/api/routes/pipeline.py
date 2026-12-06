@@ -51,7 +51,7 @@ async def decide(
     graph: CompiledStateGraph = Depends(get_graph),
     runs: RunManager = Depends(get_runs),
 ) -> PipelineStatus:
-    """Answer the pending approval: the rubric, the shortlist or the outreach emails."""
+    """Answer the pending approval: the rubric or the shortlist."""
     await svc.decide(session, graph, runs, job_id, body.model_dump(mode="json"))
     return PipelineStatus.model_validate(await svc.get_status(session, graph, job_id))
 

@@ -33,7 +33,7 @@ function describe(item: ActivityItem, label: (id: string) => string): Line {
       return { text: "You rejected the criteria and asked for a redraft", tone: "human" };
     case "screened": {
       const tries = num(d.critic_attempts);
-      const extras = [tries > 1 ? `critic sent it back ${tries - 1}×` : null, d.github ? "GitHub used" : null].filter(Boolean);
+      const extras = [tries > 1 ? `critic sent it back ${tries - 1}×` : null].filter(Boolean);
       return { text: `Scored ${who}${extras.length ? ` (${extras.join(", ")})` : ""}`, tone: "ai", candidateId };
     }
     case "needs_review":
@@ -42,14 +42,12 @@ function describe(item: ActivityItem, label: (id: string) => string): Line {
       return { text: `Ranked ${num(d.candidates)} candidates by how well they match`, tone: "ai" };
     case "shortlist_decided":
       return { text: num(d.chosen) > 0 ? `You shortlisted ${num(d.chosen)}` : "You rejected the shortlist", tone: "human" };
+    case "interview_prepared":
+      return { text: `Prepared ${num(d.questions)} AI interview questions for ${who}`, tone: "ai", candidateId };
+    case "interview_ready":
+      return { text: `Prepared AI interview scripts for ${num(d.candidates)} shortlisted candidate${num(d.candidates) === 1 ? "" : "s"}`, tone: "ai" };
     case "drafted":
-      return { text: `Drafted ${num(d.drafts)} interview emails and question sets`, tone: "ai" };
-    case "outreach_decided":
-      return { text: `You approved ${num(d.approved)} email${num(d.approved) === 1 ? "" : "s"}`, tone: "human" };
-    case "sent":
-      return { text: `Invitation sent to ${who}`, tone: "neutral", candidateId };
-    case "send_failed":
-      return { text: `Could not send to ${who}: ${String(d.error ?? "unknown error")}`, tone: "bad", candidateId };
+      return { text: `Drafted ${num(d.drafts)} AI interview question sets`, tone: "ai" };
     default:
       if (item.actor === "agent:tool") {
         const ok = d.ok !== false;

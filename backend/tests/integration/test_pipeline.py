@@ -1,20 +1,15 @@
 """The whole pipeline against real Postgres + checkpointer, with a scripted fake LLM."""
 
 import asyncio
-import uuid
 
-import httpx
 import pytest
-from pydantic import SecretStr
 from sqlalchemy import select
 
 from app.agents.runtime import open_graph
-from app.config import get_settings
 from app.core import models as m
 from app.core.errors import ConflictError
 from app.services import jobs as jobs_svc
 from app.services import pipeline as svc
-from app.tools import github
 from tests.flow import JD, Flow
 
 pytestmark = pytest.mark.integration
@@ -55,50 +50,42 @@ async def test_models_never_see_candidate_names(session, graph, fake) -> None:
         assert c.display_name.split()[0] not in shown
 
 
-async def test_full_run_to_sent_invite(session, graph, fake) -> None:
+async def test_full_run_to_ai_interview_ready(session, graph, fake) -> None:
     flow = await Flow(session, graph).setup()
-    status = await flow.to_shortlist()
+    await flow.to_shortlist()
     people = await flow.candidates()
     ids = [str(c.id) for c in people]
 
     # Override the suggestion and shortlist two candidates.
     status = await flow.decide(approved=True, candidate_ids=ids[:2])
-    drafts = status["pending_approval"]["drafts"]
-    assert status["pending_approval"]["kind"] == "outreach" and len(drafts) == 2
-    assert len({d["slot"]["start"] for d in drafts}) == 2  # no two candidates share a slot
-    for d in drafts:
-        assert d["to"] and "{{name}}" not in d["body"] and d["body"].startswith("Hi ")
-        assert len(d["questions"]) == 5
-    sent_before = (
-        await session.scalars(select(m.AuditLog).where(m.AuditLog.action == "send_email"))
-    ).all()
-    assert sent_before == []  # nothing has left the system yet
-
-    # Approve the first (with an edited subject) and reject the second.
-    status = await flow.decide(
-        approved=False,
-        outreach=[
-            {"approval_id": drafts[0]["approval_id"], "approved": True, "subject": "Let's talk"},
-            {"approval_id": drafts[1]["approval_id"], "approved": False},
-        ],
-    )
     assert status["status"] == m.JobStatus.DONE
+    assert status["pending_approval"] is None
 
     session.expire_all()
-    first = await session.get(m.Approval, uuid.UUID(drafts[0]["approval_id"]))
-    second = await session.get(m.Approval, uuid.UUID(drafts[1]["approval_id"]))
-    first_payload, second_payload = dict(first.payload), dict(second.payload)
-    second_status = second.status
-    assert first_payload["subject"] == "Let's talk"
-    assert first_payload["sent"]["provider"] == "log"
-    assert "BEGIN:VCALENDAR" in first_payload["executions"]["create_invite"]["data"]
-    assert second_status == m.ApprovalStatus.REJECTED and "sent" not in second_payload
+    kits = (
+        await session.scalars(
+            select(m.Approval).where(
+                m.Approval.job_id == flow.job_id,
+                m.Approval.kind == m.ApprovalKind.OUTREACH,
+            )
+        )
+    ).all()
+    assert len(kits) == 2
+    for kit in kits:
+        assert kit.status == m.ApprovalStatus.APPROVED
+        assert kit.payload["mode"] == "ai_interview"
+        assert kit.payload["interview_status"] == "ready"
+        assert kit.payload["session_id"]
+        assert len(kit.payload["questions"]) == 5
 
     stages = {str(c.id): c.stage for c in await flow.candidates()}
-    assert stages[first_payload["candidate_id"]] == m.CandidateStage.INTERVIEW
-    assert stages[second_payload["candidate_id"]] == m.CandidateStage.SHORTLISTED
+    assert stages[ids[0]] == m.CandidateStage.INTERVIEW
+    assert stages[ids[1]] == m.CandidateStage.INTERVIEW
+    assert stages[ids[2]] == m.CandidateStage.SCREENING
+
     actions = [a.action for a in (await session.scalars(select(m.AuditLog))).all()]
-    assert actions.count("send_email") == 1  # exactly one email, for the approved draft
+    assert "send_email" not in actions  # no emails are sent; candidates enter AI interview queue
+    assert "interview_ready" in actions
 
 
 async def test_rejecting_the_shortlist_ends_the_run(session, graph, fake) -> None:
@@ -172,62 +159,6 @@ async def test_invented_quotes_are_rejected_until_needs_review(session, graph, f
     ranking = await flow.ranking()
     assert [n["candidate_id"] for n in ranking["needs_review"]] == [target.id]
     assert len(ranking["ranking"]) == 2  # nothing was saved for the rejected candidate
-
-
-# ---------- github ----------
-
-
-async def test_github_profile_becomes_citable_evidence(session, graph, fake, monkeypatch) -> None:
-    calls: list[str] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        calls.append(request.url.path)
-        if request.url.path.endswith("/repos"):
-            return httpx.Response(
-                200,
-                json=[
-                    {
-                        "name": "payments-ledger",
-                        "language": "Go",
-                        "stargazers_count": 12,
-                        "description": "Ledger service",
-                        "pushed_at": "2026-11-01T00:00:00Z",
-                        "fork": False,
-                    }
-                ],
-            )
-        return httpx.Response(200, json={"login": "x"})
-
-    monkeypatch.setattr(get_settings(), "github_token", SecretStr("token"))
-    monkeypatch.setattr(
-        github,
-        "make_client",
-        lambda: httpx.AsyncClient(base_url=github.API, transport=httpx.MockTransport(handler)),
-    )
-    flow = await Flow(session, graph).setup()
-    await flow.to_shortlist()
-
-    shown = " ".join(fake.prompts)
-    assert "[github:" in shown and "payments-ledger" in shown
-    assert calls  # the GitHub API was called through the guarded tool
-    audits = (
-        await session.scalars(select(m.AuditLog).where(m.AuditLog.action == "get_github_profile"))
-    ).all()
-    assert audits  # and every tool call leaves an audit row
-
-
-async def test_github_failure_does_not_stop_screening(session, graph, fake, monkeypatch) -> None:
-    monkeypatch.setattr(get_settings(), "github_token", SecretStr("token"))
-    monkeypatch.setattr(
-        github,
-        "make_client",
-        lambda: httpx.AsyncClient(
-            base_url=github.API, transport=httpx.MockTransport(lambda r: httpx.Response(429))
-        ),
-    )
-    flow = await Flow(session, graph).setup()
-    status = await flow.to_shortlist()
-    assert status["candidates_scored"] == 3  # missing GitHub data is missing evidence, not a crash
 
 
 # ---------- reliability ----------

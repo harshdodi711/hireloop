@@ -78,19 +78,11 @@ class CriterionIn(BaseModel):
     must_have: bool = False
 
 
-class OutreachDecision(BaseModel):
-    approval_id: uuid.UUID
-    approved: bool
-    subject: str | None = Field(default=None, description="Edited subject")
-    body: str | None = Field(default=None, description="Edited email body")
-
-
 class DecisionIn(BaseModel):
     """The recruiter's answer to whatever the pipeline is waiting on.
 
     Rubric: `approved`, optionally edited `criteria`, or `feedback` when rejecting.
     Shortlist: `approved`, optionally `candidate_ids` to override the suggestion.
-    Outreach: `approved` applies to every draft unless `outreach` decides them one by one.
     """
 
     approved: bool
@@ -101,7 +93,6 @@ class DecisionIn(BaseModel):
     candidate_ids: list[uuid.UUID] | None = Field(
         default=None, description="Shortlist override; omit to accept the suggestion"
     )
-    outreach: list[OutreachDecision] | None = None
 
 
 class ApprovalOut(BaseModel):
@@ -206,6 +197,8 @@ class CandidateDetail(BaseModel):
     chunks: list[ChunkOut]
     github: dict[str, Any] | None
     interview_questions: list[InterviewQuestionOut]
+    interview_session_id: str | None = None
+    interview_status: str | None = None
 
 
 class UsageBucket(BaseModel):

@@ -12,8 +12,8 @@ import { cn } from "@/lib/utils";
 
 const WHAT: Record<keyof typeof APPROVAL_LABEL, string> = {
   rubric: "The AI drafted the criteria it will score candidates on.",
-  shortlist: "Candidates are scored and ranked. Pick who to interview.",
-  outreach: "Interview emails are drafted. Nothing is sent until you approve.",
+  shortlist: "Candidates are scored and ranked. Pick who moves to AI interviews.",
+  outreach: "AI interview scripts are ready.",
 };
 
 const ICON: Record<keyof typeof APPROVAL_LABEL, { icon: LucideIcon; tone: string }> = {

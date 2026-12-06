@@ -39,7 +39,7 @@ describe("deriveSteps", () => {
     expect(waiting.screening).toBe("pending");
   });
 
-  it("reports screening progress, critic retries and a skipped GitHub check", () => {
+  it("reports screening progress and critic retries", () => {
     const running = deriveSteps({
       ...base,
       phase: "screening",
@@ -60,11 +60,11 @@ describe("deriveSteps", () => {
       milestones: { rubric_drafted: {}, rubric_approved: {}, ranked: {} },
     });
     const children = finished.find((s) => s.id === "screening")!.children!;
-    expect(children.find((c) => c.id === "github")?.state).toBe("skipped");
+    expect(children.map((c) => c.id)).toEqual(["critic"]);
     expect(finished.find((s) => s.id === "shortlist")?.state).toBe("waiting");
   });
 
-  it("skips the later steps when the shortlist is rejected", () => {
+  it("skips the AI interview prep step when the shortlist is rejected", () => {
     const s = states({
       ...base,
       phase: "done",
@@ -77,10 +77,10 @@ describe("deriveSteps", () => {
       },
     });
     expect(s.shortlist).toBe("done");
-    expect([s.kit, s.outreach_approval, s.send]).toEqual(["skipped", "skipped", "skipped"]);
+    expect(s.kit).toBe("skipped");
   });
 
-  it("completes every step after a sent invite", () => {
+  it("completes every step once AI interviews are ready", () => {
     const s = states({
       ...base,
       phase: "done",
@@ -90,9 +90,7 @@ describe("deriveSteps", () => {
         rubric_approved: {},
         ranked: {},
         shortlist_decided: { chosen: 1 },
-        drafted: {},
-        outreach_decided: {},
-        sent: {},
+        interview_ready: {},
       },
     });
     expect(Object.values(s).every((v) => v === "done")).toBe(true);

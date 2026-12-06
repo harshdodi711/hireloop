@@ -9,7 +9,7 @@ describe("phaseFromStatus", () => {
   it("works out where a job is before the live stream connects", () => {
     expect(phaseFromStatus("draft", null)).toBe("idle");
     expect(phaseFromStatus("waiting_approval", "rubric")).toBe("rubric_approval");
-    expect(phaseFromStatus("waiting_approval", "outreach")).toBe("outreach_approval");
+    expect(phaseFromStatus("waiting_approval", "shortlist")).toBe("shortlist_approval");
     expect(phaseFromStatus("running", null)).toBe("screening");
     expect(phaseFromStatus("done", null)).toBe("done");
     expect(phaseFromStatus("failed", null)).toBe("failed");
@@ -61,19 +61,19 @@ describe("deriveJourney", () => {
     expect(next.action).toBeUndefined();
   });
 
-  it("marks the shortlist and the emails as needing you, in order", () => {
+  it("marks the shortlist as needing you, then prepares AI interviews", () => {
     const shortlist = deriveJourney({ ...base, phase: "shortlist_approval", scored: 6, milestones: { rubric_approved: {}, ranked: {} } });
     expect(shortlist.steps[3].state).toBe("waiting");
     expect(shortlist.next.title).toBe("Choose who to interview");
 
-    const emails = deriveJourney({
+    const prepping = deriveJourney({
       ...base,
-      phase: "outreach_approval",
+      phase: "interview_kit",
       scored: 6,
-      milestones: { rubric_approved: {}, ranked: {}, shortlist_decided: { chosen: 2 }, drafted: {} },
+      milestones: { rubric_approved: {}, ranked: {}, shortlist_decided: { chosen: 2 } },
     });
-    expect(emails.steps[4].state).toBe("waiting");
-    expect(emails.next.body).toMatch(/nothing is sent until you confirm/i);
+    expect(prepping.steps[4].state).toBe("current");
+    expect(prepping.next.title).toMatch(/preparing ai interview questions/i);
   });
 
   it("explains a rejected shortlist and skips what never happened", () => {
@@ -84,12 +84,12 @@ describe("deriveJourney", () => {
       scored: 6,
       milestones: { rubric_approved: {}, ranked: {}, shortlist_decided: { chosen: 0 } },
     });
-    // Only the email step never happened.
+    // Only the AI interview prep step never happened.
     expect(steps.map((s) => s.state)).toEqual(["done", "done", "done", "done", "skipped", "done"]);
     expect(next.title).toMatch(/rejected the shortlist/i);
   });
 
-  it("reports how many invitations went out when a run completes", () => {
+  it("reports AI interviews ready when a run completes", () => {
     const { steps, next } = deriveJourney({
       ...base,
       phase: "done",
@@ -99,15 +99,13 @@ describe("deriveJourney", () => {
         rubric_approved: {},
         ranked: {},
         shortlist_decided: { chosen: 2 },
-        drafted: {},
-        outreach_decided: {},
-        sent: {},
+        interview_ready: {},
       },
     });
     expect(steps.every((s) => s.state === "done")).toBe(true);
-    expect(next.title).toBe("All done");
+    expect(next.title).toBe("AI interviews ready");
     expect(next.body).toMatch(/2 candidates shortlisted/);
-    expect(next.body).toMatch(/invitations have been sent/i);
+    expect(next.body).toMatch(/ai interview agent/i);
   });
 
   it("offers a retry when the run failed, and says nothing is lost", () => {

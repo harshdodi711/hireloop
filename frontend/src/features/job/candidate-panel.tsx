@@ -10,14 +10,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCandidateDetail } from "@/lib/api/hooks";
 
 import { useCandidateLabel } from "./candidate-names";
-import { EvidenceTab, GithubTab, QuestionsTab, ResumeTab, ScoreSummary } from "./evidence";
+import { EvidenceTab, QuestionsTab, ResumeTab, ScoreSummary } from "./evidence";
 import { ResumeFileButton } from "./resume-file";
 
-type PanelTab = "evidence" | "resume" | "github" | "interview";
+type PanelTab = "evidence" | "resume" | "interview";
 
 /**
  * Everything about one candidate: how well they match, why (with quotes), the resume with the
- * quotes highlighted, GitHub and interview questions. Used inline in the Candidates view and
+ * quotes highlighted, and the AI interview script. Used inline in the Candidates view and
  * inside the drawer opened from the Approvals tab.
  */
 export function CandidatePanel({ jobId, candidateId }: { jobId: string; candidateId: string }) {
@@ -30,9 +30,9 @@ function PanelBody({ jobId, candidateId }: { jobId: string; candidateId: string 
   const [tab, setTab] = useState<PanelTab>("evidence");
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
-  const show = (key: string, source: "resume" | "github") => {
+  const show = (key: string) => {
     setActiveKey(key);
-    setTab(source);
+    setTab("resume");
   };
 
   if (error) return <p className="p-4 text-sm text-destructive">{error.message}</p>;
@@ -84,11 +84,8 @@ function PanelBody({ jobId, candidateId }: { jobId: string; candidateId: string 
           <TabsTrigger value="resume" className="flex-none px-3">
             Resume
           </TabsTrigger>
-          <TabsTrigger value="github" className="flex-none px-3">
-            GitHub
-          </TabsTrigger>
           <TabsTrigger value="interview" className="flex-none px-3">
-            Interview questions
+            AI Interview
           </TabsTrigger>
         </TabsList>
         <TabsContent value="evidence" className="pt-3">
@@ -96,9 +93,6 @@ function PanelBody({ jobId, candidateId }: { jobId: string; candidateId: string 
         </TabsContent>
         <TabsContent value="resume" className="pt-3">
           <ResumeTab detail={detail} activeKey={activeKey} />
-        </TabsContent>
-        <TabsContent value="github" className="pt-3">
-          <GithubTab detail={detail} />
         </TabsContent>
         <TabsContent value="interview" className="pt-3">
           <QuestionsTab detail={detail} />

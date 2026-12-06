@@ -7,7 +7,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useApprovals, usePipeline } from "@/lib/api/hooks";
 import type { PendingApproval } from "@/lib/api/types";
 
-import { OutreachReview } from "./outreach-review";
 import { RubricEditor } from "./rubric-editor";
 import { ShortlistReview } from "./shortlist-review";
 
@@ -44,13 +43,6 @@ export function ApprovalCenter({ jobId }: { jobId: string }) {
       {pending?.kind === "shortlist" && (
         <ShortlistReview
           key={pending.approval_id}
-          jobId={jobId}
-          pending={pending}
-        />
-      )}
-      {pending?.kind === "outreach" && (
-        <OutreachReview
-          key={pending.drafts.map((d) => d.approval_id).join()}
           jobId={jobId}
           pending={pending}
         />

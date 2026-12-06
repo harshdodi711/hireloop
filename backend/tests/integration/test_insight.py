@@ -32,11 +32,10 @@ async def test_snapshot_follows_the_run_through_each_phase(session, graph, fake)
     assert all(v == "screening" for v in s["stages"].values())
 
     await flow.decide(approved=True)
-    assert (await snap())["phase"] == "outreach_approval"
-    await flow.decide(approved=True)
     s = await snap()
     assert s["phase"] == "done" and s["status"] == m.JobStatus.DONE.value
-    assert s["milestones"]["shortlist_decided"]["chosen"] >= 1 and "sent" in s["milestones"]
+    assert s["milestones"]["shortlist_decided"]["chosen"] >= 1
+    assert "interview_ready" in s["milestones"]
 
 
 async def test_candidate_detail_lets_the_ui_highlight_every_quote(session, graph, fake) -> None:
@@ -50,6 +49,8 @@ async def test_candidate_detail_lets_the_ui_highlight_every_quote(session, graph
 
     assert detail["rank"]["rank"] == 1 and detail["rank"]["of"] == 3
     assert len(detail["interview_questions"]) == 5
+    assert detail["interview_session_id"]
+    assert detail["interview_status"] == "ready"
     text = " ".join(c["text"] for c in detail["chunks"]).lower()
     assert detail["evaluations"] and detail["chunks"]
     for ev in detail["evaluations"]:

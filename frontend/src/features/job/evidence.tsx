@@ -2,11 +2,11 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import {
+  Bot,
+  Check,
   ChevronDown,
-  ExternalLink,
+  Copy,
   FileSearch,
-  GitBranch,
-  Star,
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 
@@ -16,8 +16,9 @@ import { ScoreBar } from "@/components/hl/score-bar";
 import { ScoreRing } from "@/components/hl/score-ring";
 import { Hint } from "@/components/hl/hint";
 import { Chip, MatchChip } from "@/components/hl/status-badge";
+import { Button } from "@/components/ui/button";
 import type { CandidateDetail, CandidateEvaluation } from "@/lib/api/client";
-import { formatScore, timeAgo } from "@/lib/format";
+import { formatScore } from "@/lib/format";
 import { segmentText, type Quote } from "@/lib/highlight";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ function EvaluationRow({
   chunks: Map<string, CandidateDetail["chunks"][number]>;
   open: boolean;
   onToggle: () => void;
-  onShow: (key: string, source: "resume" | "github") => void;
+  onShow: (key: string) => void;
 }) {
   const unverified = evaluation.score > 0 && evaluation.evidence.length === 0;
   return (
@@ -105,7 +106,6 @@ function EvaluationRow({
                 </p>
               )}
               {evaluation.evidence.map((ev, i) => {
-                const isGithub = ev.chunk_id.startsWith("github:");
                 const chunk = chunks.get(ev.chunk_id);
                 return (
                   <figure
@@ -115,28 +115,17 @@ function EvaluationRow({
                     <blockquote className="text-sm">“{ev.quote}”</blockquote>
                     <figcaption className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span>
-                        {isGithub
-                          ? "GitHub profile"
-                          : chunk
-                            ? `${chunk.section} · page ${chunk.page}`
-                            : "Resume"}
+                        {chunk
+                          ? `${chunk.section} · page ${chunk.page}`
+                          : "Resume"}
                       </span>
                       <button
                         type="button"
                         className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                        onClick={() =>
-                          onShow(
-                            quoteKey(evaluation.criterion, i),
-                            isGithub ? "github" : "resume",
-                          )
-                        }
+                        onClick={() => onShow(quoteKey(evaluation.criterion, i))}
                       >
-                        {isGithub ? (
-                          <GitBranch className="size-3" aria-hidden />
-                        ) : (
-                          <FileSearch className="size-3" aria-hidden />
-                        )}
-                        {isGithub ? "Open GitHub" : "Show in resume"}
+                        <FileSearch className="size-3" aria-hidden />
+                        Show in resume
                       </button>
                     </figcaption>
                   </figure>
@@ -156,7 +145,7 @@ export function EvidenceTab({
   action,
 }: {
   detail: CandidateDetail;
-  onShow: (key: string, source: "resume" | "github") => void;
+  onShow: (key: string) => void;
   /** Shown under the "not scored" message, e.g. a Retry scoring button. */
   action?: React.ReactNode;
 }) {
@@ -302,106 +291,59 @@ export function ResumeTab({
   );
 }
 
-// ---------- GitHub tab ----------
-
-interface GithubData {
-  username?: string;
-  public_repos?: number;
-  top_languages?: string[];
-  last_push?: string | null;
-  top_repos?: {
-    name: string;
-    language: string | null;
-    stars: number;
-    description: string;
-    pushed_at: string | null;
-  }[];
-}
-
-export function GithubTab({ detail }: { detail: CandidateDetail }) {
-  const gh = detail.github as GithubData | null;
-  if (!gh) {
-    return (
-      <EmptyState
-        icon={<GitBranch />}
-        title="GitHub was not used for this candidate"
-        description={
-          detail.github_username
-            ? "The profile was not looked up (no GitHub token is configured) or no public profile was found. Scores rest on the resume alone."
-            : "No GitHub link was found on the resume."
-        }
-      />
-    );
-  }
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <a
-          href={`https://github.com/${gh.username}`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-        >
-          {gh.username} <ExternalLink className="size-3" aria-hidden />
-        </a>
-        <span className="text-muted-foreground">
-          {gh.public_repos} original repositories
-        </span>
-        {gh.last_push && (
-          <span className="text-muted-foreground">
-            last push {timeAgo(gh.last_push)}
-          </span>
-        )}
-      </div>
-      {gh.top_languages && gh.top_languages.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {gh.top_languages.map((l) => (
-            <Chip key={l}>{l}</Chip>
-          ))}
-        </div>
-      )}
-      <ul className="surface divide-y rounded-xl">
-        {(gh.top_repos ?? []).map((r) => (
-          <li
-            key={r.name}
-            className="flex items-start justify-between gap-3 px-3 py-2.5"
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-medium">{r.name}</p>
-              {r.description && (
-                <p className="text-xs text-muted-foreground">{r.description}</p>
-              )}
-            </div>
-            <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-              {r.language && <span>{r.language}</span>}
-              <span className="num inline-flex items-center gap-1">
-                <Star className="size-3" aria-hidden />
-                {r.stars}
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-// ---------- Interview tab ----------
+// ---------- AI Interview tab ----------
 
 export function QuestionsTab({ detail }: { detail: CandidateDetail }) {
+  const [copied, setCopied] = useState(false);
+
   if (detail.interview_questions.length === 0) {
     return (
       <EmptyState
-        title="No questions yet"
-        description="Interview questions are drafted after you approve the shortlist."
+        icon={<Bot />}
+        title="AI interview not prepared yet"
+        description="Shortlist this candidate to generate tailored interview questions for the AI Interview Avatar."
       />
     );
   }
+
+  const copyScript = () => {
+    const text = detail.interview_questions
+      .map((q, i) => `${i + 1}. [${q.criterion}] ${q.question}\n   Goal: ${q.why}`)
+      .join("\n\n");
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
   return (
-    <div>
-      <p className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-ai-border bg-ai-soft/40 px-3.5 py-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
+              <Bot className="size-4 text-ai" aria-hidden />
+              AI Interview Agent Handoff
+            </span>
+            <Chip tone="success">
+              {detail.interview_status === "ready" ? "Ready for avatar" : "Prepared"}
+            </Chip>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {detail.interview_session_id
+              ? `Session ID: ${detail.interview_session_id}`
+              : "Tailored questions ready for the upcoming AI Interview Avatar session."}
+          </p>
+        </div>
+        <Button type="button" size="sm" variant="outline" onClick={copyScript}>
+          {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+          {copied ? "Copied" : "Copy script"}
+        </Button>
+      </div>
+
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <AiLabel />
-        For the interviewer. These are not sent to the candidate.
+        Questions generated from this candidate&apos;s rubric scores and resume evidence.
       </p>
       <ol className="space-y-4">
         {detail.interview_questions.map((q, i) => (
