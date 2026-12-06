@@ -24,3 +24,6 @@ Thumbs.db
 
 # Generated intermediate (the .d.ts derived from it is committed)
 frontend/openapi.json
+
+# Local screen recordings (too large for git)
+*.mp4
