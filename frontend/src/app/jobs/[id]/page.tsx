@@ -1,13 +1,9 @@
-import { Suspense } from "react";
+import type { Metadata } from "next";
 
-import { JobSkeleton, JobView } from "@/features/job/job-view";
+import { JobCandidates } from "@/features/job/candidates";
 
-export default function JobPage({ params }: PageProps<"/jobs/[id]">) {
-  return (
-    <Suspense fallback={<JobSkeleton />}>
-      {params.then(({ id }) => (
-        <JobView key={id} jobId={id} />
-      ))}
-    </Suspense>
-  );
+export const metadata: Metadata = { title: "Job" };
+
+export default function JobRoute() {
+  return <JobCandidates />;
 }

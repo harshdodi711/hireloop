@@ -11,6 +11,7 @@ The GitHub username is extracted *before* redaction so the enrichment agent can 
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -55,8 +56,32 @@ _RULES: list[tuple[re.Pattern[str], str]] = [
     ),
 ]
 
+# A line that is only a document title or a section heading is never a name.
+_NOT_NAMES_TEXT = """
+curriculum vitae resume resumé résumé cv biodata profile summary objective about overview
+experience education skills projects certifications achievements awards languages interests
+contact personal details information references career professional work history employment
+engineer engineering developer development programmer manager management lead leader head
+director officer president founder consultant consulting analyst analytics architect
+architecture designer design scientist science researcher research specialist administrator
+coordinator associate assistant executive intern trainee student graduate fresher senior junior
+principal staff chief technical technology software hardware data machine learning artificial
+intelligence ai ml backend frontend front back end full stack fullstack web mobile android ios
+cloud devops sre platform security network systems system database product project program
+business marketing sales finance financial accounting operations support service services
+quality assurance qa test testing automation computer digital solutions university college
+institute school bachelor master india usa uk
+"""
+_NOT_NAMES = frozenset(_NOT_NAMES_TEXT.split())
+_PARTICLES_TEXT = "al bin binti da das de del della den der di dos du el ibn la le van von"
+_PARTICLES = frozenset(_PARTICLES_TEXT.split())
+_NAME_LABEL = re.compile(r"^(?:full\s+|candidate\s+)?name\s*[:\-\u2013]\s*", re.IGNORECASE)
+_SEPARATOR = re.compile(r"\s*[|•·,;/\t]\s*|\s+[-\u2013\u2014]\s+")
+# A name word: letters of any alphabet, with ' . and - inside ("O'Brien", "J.", "Jean-Luc").
+_NAME_WORD = re.compile(r"^[^\W\d_](?:[^\W\d_]|['\u2019.\-](?=[^\W\d_]|$))*$")
+NAME_LINES = 12  # how far down the page a name may be
+
 GITHUB_RE = re.compile(r"github\.com/([A-Za-z0-9-]{1,39})(?![\w-])", re.IGNORECASE)
-NAME_LINE_RE = re.compile(r"^[A-Z][a-zA-Z.'-]+(?: [A-Z][a-zA-Z.'-]+){1,3}$")
 
 
 @dataclass(frozen=True)
@@ -70,12 +95,52 @@ class RedactedResume:
         return "\n".join(line.text for line in self.lines)
 
 
+def _plain(text: str) -> str:
+    """Lower case without accents, to compare "José" with the "jose" in an email address."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
+
+
+def _looks_like_name(text: str) -> bool:
+    words = text.split()
+    if not 2 <= len(words) <= 5 or len(text) > 60:
+        return False
+    if not all(_NAME_WORD.match(w) for w in words):
+        return False
+    # Every word is capitalised, apart from particles such as "de" and "van".
+    if not all(w[0].isupper() or w.lower() in _PARTICLES for w in words):
+        return False
+    if sum(len(w.strip(".")) > 1 for w in words) == 0:
+        return False  # only initials
+    return not any(_plain(w) in _NOT_NAMES for w in words)
+
+
+def _handles(lines: list[str]) -> str:
+    """What the person calls themselves in their email address and profile links."""
+    text = "\n".join(lines)
+    found = re.findall(r"([\w.+-]+)@[\w-]+\.", text)
+    found += re.findall(r"(?:github|gitlab|linkedin|twitter|x)\.com/(?:in/)?([\w-]+)", text, re.I)
+    return " ".join(_plain(h) for h in found)
+
+
 def guess_name(lines: list[str]) -> str | None:
-    """Resumes almost always start with the candidate's name."""
-    for line in lines[:3]:
-        if NAME_LINE_RE.match(line.strip()):
-            return line.strip()
-    return None
+    """The candidate's name: usually the first line, but not always.
+
+    "Curriculum Vitae" or a job title may come first, and the name may share its line with other
+    details. A name whose words also appear in the person's email address or profile link wins,
+    wherever it stands near the top; otherwise the first line that reads like a name is taken.
+    """
+    handles = _handles(lines)
+    first: str | None = None
+    for line in lines[:NAME_LINES]:
+        labelled = _NAME_LABEL.match(line)
+        for part in _SEPARATOR.split(_NAME_LABEL.sub("", line.strip())):
+            if not _looks_like_name(part):
+                continue
+            if labelled or any(len(w) > 2 and _plain(w) in handles for w in part.split()):
+                return part
+            first = first or part
+    return first
 
 
 MASKFLOW_FIELDS = ["EMAIL", "INDIAN_MOBILE", "PHONE"]
@@ -101,10 +166,29 @@ def _new_maskflow() -> Any | None:
 
 
 def _name_pattern(name: str | None) -> re.Pattern[str] | None:
+    """Matches the name and each of its words, as written, in capitals, and without accents.
+
+    Case matters: a person called Will or Grace must not cost the resume those ordinary words.
+    """
     if not name:
         return None
-    parts = [re.escape(name)] + [re.escape(p) for p in name.split() if len(p) > 2]
-    return re.compile(r"\b(?:" + "|".join(parts) + r")\b(?:[ \t]+" + NAME_TOKEN + ")*")
+    words = [w.strip(".") for w in name.split()]
+    words = [w for w in words if len(w) > 2 and w.lower() not in _PARTICLES]
+    forms: set[str] = set()
+    for w in [name, *words]:
+        bare = unicodedata.normalize("NFKD", w)
+        bare = "".join(ch for ch in bare if not unicodedata.combining(ch))
+        for v in (w, bare):
+            forms |= {v, v.upper(), v.title()}
+    parts = [re.escape(f) for f in sorted(forms, key=len, reverse=True)]
+    # A personal site such as "ananyarao.dev" names the person too.
+    site = [re.escape(_plain(w)) for w in words if len(w) > 3]
+    sites = (
+        rf"|(?i:\b[\w.-]*(?:{'|'.join(site)})[\w-]*\.(?:com|dev|io|me|in|net|org|co|app)\b\S*)"
+        if site
+        else ""
+    )
+    return re.compile(rf"(?:(?<!\w)(?:{'|'.join(parts)})(?!\w){sites})(?:[ \t]+{NAME_TOKEN})*")
 
 
 def redact_text(text: str, name_re: re.Pattern[str] | None, anonymizer: Any | None = None) -> str:
@@ -115,6 +199,15 @@ def redact_text(text: str, name_re: re.Pattern[str] | None, anonymizer: Any | No
     for pattern, replacement in _RULES:
         out = pattern.sub(replacement, out)
     return " ".join(out.split())
+
+
+def redact_message(text: str, name: str) -> str:
+    """Hide identity details in something a known person wrote, such as an interview answer.
+
+    `name` may be a file name when the resume had no readable name; then it is not searched for,
+    because words like "resume" would be cut from the answer.
+    """
+    return redact_text(text, _name_pattern(name) if _looks_like_name(name) else None)
 
 
 def redact_lines(lines: list[Line], *, use_maskflow: bool = True) -> RedactedResume:

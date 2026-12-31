@@ -26,14 +26,14 @@ export function JobDetails({ jobId }: { jobId: string }) {
         <Skeleton className="h-40 w-full" />
       </div>
     );
-  if (error || !data) return <p className="py-10 text-center text-sm text-muted-foreground">{error?.message ?? "No rubric for this job yet."}</p>;
+  if (error || !data) return <p className="py-10 text-center text-sm text-muted-foreground">{error?.message ?? "No criteria for this job yet."}</p>;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-muted/30 px-4 py-3 text-sm">
         <span className="inline-flex items-center gap-1.5 font-medium">
           <Lock className="size-3.5 text-muted-foreground" aria-hidden />
-          Rubric {data.version}
+          Criteria {data.version}
         </span>
         <span className="text-muted-foreground">
           {data.locked_at ? `Locked ${new Date(data.locked_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}` : "Not locked yet"}

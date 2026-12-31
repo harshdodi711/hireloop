@@ -1,6 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "motion/react";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
 
@@ -20,10 +21,13 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
       <QueryClientProvider client={getQueryClient()}>
-        <TooltipProvider delay={200}>
-          {children}
-          <Toaster position="bottom-right" />
-        </TooltipProvider>
+        {/* Nothing slides or grows for people who ask their system for less motion. */}
+        <MotionConfig reducedMotion="user">
+          <TooltipProvider delay={200}>
+            {children}
+            <Toaster position="bottom-right" />
+          </TooltipProvider>
+        </MotionConfig>
       </QueryClientProvider>
     </ThemeProvider>
   );

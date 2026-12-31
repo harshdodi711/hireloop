@@ -50,7 +50,7 @@ export function KnockoutsTab({ rubric, onChange }: { rubric: Rubric; onChange: (
         </ul>
       </Card>
 
-      <Card title="Custom knockouts">
+      <Card title="Your own rules">
         {custom.length > 0 && (
           <ul className="mb-3 divide-y">
             {custom.map((k) => (
@@ -58,7 +58,7 @@ export function KnockoutsTab({ rubric, onChange }: { rubric: Rubric; onChange: (
             ))}
           </ul>
         )}
-        <AddButton onClick={add}>Add custom knockout</AddButton>
+        <AddButton onClick={add}>Add a rule</AddButton>
       </Card>
     </div>
   );

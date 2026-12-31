@@ -1,76 +1,57 @@
 "use client";
 
-import { ArrowRight, CheckCheck, ListChecks, Mail, Star, type LucideIcon } from "lucide-react";
+import { ArrowRight, ListChecks, MessagesSquare, Star, type LucideIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 
+import { FORWARD } from "@/components/hl/motion";
 import { buttonVariants } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useOverview } from "@/lib/api/hooks";
+import type { WaitingItem } from "@/lib/api/client";
+import { useWarm } from "@/lib/api/hooks";
 import { timeAgo } from "@/lib/format";
 import { APPROVAL_LABEL } from "@/lib/labels";
-import { cn } from "@/lib/utils";
 
-const WHAT: Record<keyof typeof APPROVAL_LABEL, string> = {
-  rubric: "The AI drafted the criteria it will score candidates on.",
-  shortlist: "Candidates are scored and ranked. Pick who moves to AI interviews.",
-  outreach: "AI interview scripts are ready.",
+const WHAT: Record<WaitingItem["kind"], { icon: LucideIcon; text: string; action: string; page: string }> = {
+  rubric: { icon: ListChecks, text: "The AI drafted what it will score people on. Nobody is scored until you approve it.", action: "Review criteria", page: "criteria" },
+  shortlist: { icon: Star, text: "Everyone is scored and ranked. Choose who moves on to an interview.", action: "Choose shortlist", page: "shortlist" },
+  outreach: { icon: MessagesSquare, text: "Interview questions are ready to read.", action: "Open", page: "interviews" },
 };
 
-const ICON: Record<keyof typeof APPROVAL_LABEL, { icon: LucideIcon; tone: string }> = {
-  rubric: { icon: ListChecks, tone: "bg-ai-soft text-ai" },
-  shortlist: { icon: Star, tone: "bg-warning-soft text-warning" },
-  outreach: { icon: Mail, tone: "bg-success-soft text-success" },
-};
-
-/** Everything across all jobs that is waiting for a human decision. Used on the inbox. */
-export function WaitingList() {
-  const { data, isPending, error } = useOverview();
-
-  if (error) return <p className="text-sm text-destructive">{error.message}</p>;
-  if (isPending) return <Skeleton className="h-24 w-full rounded-xl" />;
-
-  if (data.waiting_on_you.length === 0) {
-    return (
-      <div className="flex items-center gap-3 rounded-xl border border-dashed bg-card px-5 py-6 text-sm text-muted-foreground">
-        <span className="flex size-9 items-center justify-center rounded-full bg-success-soft">
-          <CheckCheck className="size-4 text-success" aria-hidden />
-        </span>
-        <div>
-          <p className="font-medium text-foreground">You&apos;re all caught up</p>
-          <p>When the AI needs a decision, it will show up here.</p>
-        </div>
-      </div>
-    );
-  }
-
+/** Decisions the AI is waiting for, each with one way in. A decided one slides out of the list. */
+export function WaitingList({ items }: { items: WaitingItem[] }) {
+  const warm = useWarm();
   return (
-    <ul className="space-y-2.5">
-      {data.waiting_on_you.map((item) => {
-        const { icon: Icon, tone } = ICON[item.kind];
-        return (
-          <li
-            key={item.approval_id}
-            className="surface flex items-center gap-4 rounded-xl px-4 py-3.5 transition-colors hover:border-primary/40"
-          >
-            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", tone)}>
-              <Icon className="size-5" aria-hidden />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">{APPROVAL_LABEL[item.kind]}</p>
-              <p className="truncate text-xs text-muted-foreground">
-                {item.job_title} · {WHAT[item.kind]}
-              </p>
-            </div>
-            <span className="hidden text-xs text-muted-foreground sm:block">
-              {timeAgo(item.created_at).replace("ago", "").trim() || "just now"}
-            </span>
-            <Link href={`/jobs/${item.job_id}?tab=approvals`} className={buttonVariants({ size: "sm" })}>
-              Review
-              <ArrowRight data-icon="inline-end" />
-            </Link>
-          </li>
-        );
-      })}
+    <ul className="surface divide-y overflow-hidden rounded-lg">
+      <AnimatePresence initial={false}>
+        {items.map((item) => {
+          const { icon: Icon, text, action, page } = WHAT[item.kind];
+          return (
+            <motion.li
+              key={item.approval_id}
+              onPointerEnter={() => warm(item.job_id)}
+              layout
+              exit={{ opacity: 0, x: 40, height: 0 }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
+                <Icon className="size-4" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1 basis-60">
+                <p className="text-sm font-semibold">
+                  {APPROVAL_LABEL[item.kind]} <span className="font-normal text-muted-foreground">for {item.job_title}</span>
+                </p>
+                <p className="mt-0.5 text-sm text-muted-foreground">{text}</p>
+              </div>
+              <span className="text-xs text-muted-foreground">{timeAgo(item.created_at)}</span>
+              <Link href={`/jobs/${item.job_id}/${page}`} transitionTypes={FORWARD} className={buttonVariants()}>
+                {action}
+                <ArrowRight data-icon="inline-end" />
+              </Link>
+            </motion.li>
+          );
+        })}
+      </AnimatePresence>
     </ul>
   );
 }

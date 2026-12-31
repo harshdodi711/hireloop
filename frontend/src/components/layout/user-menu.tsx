@@ -2,8 +2,7 @@
 
 import { Popover } from "@base-ui/react/popover";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -57,25 +56,6 @@ function ApiRow() {
   );
 }
 
-function ThemeRow() {
-  const { resolvedTheme, setTheme } = useTheme();
-  const dark = resolvedTheme === "dark";
-  return (
-    <button
-      type="button"
-      onClick={() => setTheme(dark ? "light" : "dark")}
-      className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm font-medium hover:bg-accent"
-    >
-      {dark ? (
-        <Sun className="size-4" aria-hidden />
-      ) : (
-        <Moon className="size-4" aria-hidden />
-      )}
-      {dark ? "Light theme" : "Dark theme"}
-    </button>
-  );
-}
-
 function SignOutRow() {
   const router = useRouter();
   const qc = useQueryClient();
@@ -121,8 +101,8 @@ export function UserMenu({
           compact
             ? "rounded-full"
             : cn(
-                "w-full rounded-lg border bg-card transition-colors hover:bg-accent/50",
-                collapsed ? "justify-center p-1.5" : "p-2.5",
+                "w-full rounded-lg transition-colors hover:bg-sidebar-accent",
+                collapsed ? "justify-center p-1" : "p-2",
               ),
         )}
       >
@@ -143,8 +123,6 @@ export function UserMenu({
           className="z-50"
         >
           <Popover.Popup className="w-72 rounded-lg border bg-popover p-1.5 text-popover-foreground shadow-lg outline-none">
-            <ThemeRow />
-            <div className="my-1 border-t" />
             <ApiRow />
             {canSignOut && <SignOutRow />}
           </Popover.Popup>

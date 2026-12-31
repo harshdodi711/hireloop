@@ -9,6 +9,7 @@ import uuid
 from collections.abc import Coroutine
 from typing import Any
 
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from sqlalchemy import func, select
@@ -39,6 +40,12 @@ class RunManager:
         self._tasks[job_id] = task
         task.add_done_callback(lambda t: self._tasks.get(job_id) is t and self._tasks.pop(job_id))
 
+    async def cancel(self, job_id: uuid.UUID) -> None:
+        task = self._tasks.get(job_id)
+        if task is not None:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
     async def wait(self) -> None:
         """Wait for all in-flight runs (used by tests)."""
         while self._tasks:
@@ -54,6 +61,30 @@ class RunManager:
 
 def _config(thread_id: str) -> Any:
     return {"configurable": {"thread_id": thread_id}}
+
+
+def _thread_id(job_id: uuid.UUID, round_no: int) -> str:
+    return f"job-{job_id}" if round_no == 1 else f"job-{job_id}-r{round_no}"
+
+
+def _round(job: m.Job) -> int:
+    """Which scoring round the job is in, read back from its thread id. 0 before the first."""
+    if job.thread_id is None:
+        return 0
+    _, _, number = job.thread_id.partition("-r")
+    return int(number) if number else 1
+
+
+def _first_input(job: m.Job) -> dict[str, Any]:
+    return {"job_id": str(job.id), "round": _round(job)}
+
+
+async def _forget_rounds(graph: CompiledStateGraph, job: m.Job) -> None:
+    """Delete the job's saved workflow state."""
+    saver = graph.checkpointer
+    assert isinstance(saver, BaseCheckpointSaver)
+    for n in range(1, _round(job) + 1):
+        await saver.adelete_thread(_thread_id(job.id, n))
 
 
 def _pending_interrupt(snapshot: Any) -> dict[str, Any] | None:
@@ -88,13 +119,15 @@ async def start(
     ):
         raise ConflictError("upload resumes before starting the pipeline")
 
+    if job.status == m.JobStatus.DONE:
+        raise ConflictError("pipeline already finished")
     if job.thread_id is None:
-        job.thread_id = f"job-{job.id}"
+        job.thread_id = _thread_id(job.id, 1)
     snapshot = await graph.aget_state(_config(job.thread_id))
     if _pending_interrupt(snapshot):
         raise ConflictError("pipeline is waiting for your approval")
     if not snapshot.values:
-        graph_input: Any = {"job_id": str(job.id)}
+        graph_input: Any = _first_input(job)
     elif snapshot.next:
         graph_input = None  # continue from the last checkpoint
     else:
@@ -103,6 +136,74 @@ async def start(
     job.status = m.JobStatus.RUNNING
     await session.commit()  # the background task reads this row
     runs.launch(job_id, _drive(graph, job_id, job.thread_id, graph_input))
+
+
+async def next_round(
+    session: AsyncSession, graph: CompiledStateGraph, runs: RunManager, job_id: uuid.UUID
+) -> None:
+    """Score the people who applied after screening, then propose a shortlist again.
+
+    Also reopens the shortlist of a finished job, to invite someone who was not picked. Nobody
+    is scored twice, and earlier decisions stay as they are.
+    """
+    job = await session.get(m.Job, job_id, with_for_update=True)  # two clicks start one round
+    if job is None:
+        raise NotFoundError(f"job {job_id} not found")
+    if runs.is_running(job_id) or job.status == m.JobStatus.RUNNING:
+        raise ConflictError("pipeline is already running")
+    if await jobs_svc.approved_rubric(session, job_id) is None:
+        raise ConflictError("the criteria are not approved yet, so nobody can be scored")
+    if job.status == m.JobStatus.FAILED:
+        raise ConflictError("the last run stopped on an error; retry it first")
+
+    stages = [c.stage for c in await jobs_svc.list_candidates(session, job_id)]
+    new = stages.count(m.CandidateStage.NEW)
+    if job.status == m.JobStatus.WAITING_APPROVAL and not new:
+        raise ConflictError("no new applicants; the shortlist is waiting for you")
+    if not new and m.CandidateStage.SCREENING not in stages:
+        raise ConflictError("everyone has been scored and decided")
+
+    # The old state is finished or replaced: its open question is asked again by the new round.
+    await _forget_rounds(graph, job)
+    number = _round(job) + 1
+    job.thread_id = _thread_id(job.id, number)
+    job.status = m.JobStatus.RUNNING
+    session.add(
+        m.AuditLog(
+            actor="user",
+            action="round_started",
+            target=f"job:{job_id}",
+            detail={"round": number, "new": new},
+        )
+    )
+    await session.commit()  # the background task reads this row
+    runs.launch(job_id, _drive(graph, job_id, job.thread_id, _first_input(job)))
+
+
+async def delete_job(
+    session: AsyncSession, graph: CompiledStateGraph, runs: RunManager, job_id: uuid.UUID
+) -> None:
+    """Delete a job with all its candidates. A run in progress is stopped first."""
+    job = await jobs_svc.get_job(session, job_id)
+    await runs.cancel(job_id)
+    await _forget_rounds(graph, job)
+    await jobs_svc.delete_job_rows(session, job)
+
+
+async def delete_candidate(
+    session: AsyncSession,
+    graph: CompiledStateGraph,
+    runs: RunManager,
+    job_id: uuid.UUID,
+    candidate_id: uuid.UUID,
+) -> None:
+    job = await jobs_svc.get_job(session, job_id)
+    candidate = await jobs_svc.get_candidate(session, job_id, candidate_id)
+    if runs.is_running(job_id) or candidate_id in _rescoring:
+        raise ConflictError("scoring is running; delete this candidate when it has finished")
+    if job.status == m.JobStatus.DONE:
+        await _forget_rounds(graph, job)  # nothing will resume from it
+    await jobs_svc.delete_candidate_rows(session, candidate)
 
 
 async def decide(
@@ -136,11 +237,33 @@ async def resume_interrupted(graph: CompiledStateGraph, runs: RunManager) -> int
     for job in jobs:
         assert job.thread_id is not None
         snapshot = await graph.aget_state(_config(job.thread_id))
-        if snapshot.next and _pending_interrupt(snapshot) is None:
+        # No saved state at all: the server stopped before the run's first step.
+        fresh = not snapshot.values
+        if fresh or (snapshot.next and _pending_interrupt(snapshot) is None):
             log.info("pipeline_resuming", job_id=str(job.id), next=list(snapshot.next))
-            runs.launch(job.id, _drive(graph, job.id, job.thread_id, None))
+            graph_input = _first_input(job) if fresh else None
+            runs.launch(job.id, _drive(graph, job.id, job.thread_id, graph_input))
             resumed += 1
     return resumed
+
+
+async def _with_names(
+    session: AsyncSession, job_id: uuid.UUID, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Add names to a shortlist proposal, and leave out anyone deleted since it was made."""
+    names = {str(c.id): c.display_name for c in await jobs_svc.list_candidates(session, job_id)}
+    out = {
+        **payload,
+        "candidates": [
+            {**c, "display_name": names[c["candidate_id"]]}
+            for c in payload["candidates"]
+            if c["candidate_id"] in names
+        ],
+    }
+    for key in ("suggested", "chosen"):
+        if key in payload:
+            out[key] = [cid for cid in payload[key] if cid in names]
+    return out
 
 
 async def get_status(
@@ -156,37 +279,51 @@ async def get_status(
         .join(m.Candidate, m.Candidate.id == m.Evaluation.candidate_id)
         .where(m.Candidate.job_id == job_id)
     )
-    needs_review = await session.scalar(
-        select(func.count())
-        .select_from(m.Candidate)
-        .where(m.Candidate.job_id == job_id, m.Candidate.stage == m.CandidateStage.NEEDS_REVIEW)
+    stage_counts = await session.execute(
+        select(m.Candidate.stage, func.count())
+        .where(m.Candidate.job_id == job_id)
+        .group_by(m.Candidate.stage)
     )
+    by_stage: dict[m.CandidateStage, int] = {stage: n for stage, n in stage_counts.all()}
+    pending = _pending_interrupt(snapshot) if snapshot else None
+    if pending and "candidates" in pending:
+        pending = await _with_names(session, job_id, pending)
     return {
         "job_id": job_id,
         "status": job.status,
         "next_steps": list(snapshot.next) if snapshot else [],
-        "pending_approval": _pending_interrupt(snapshot) if snapshot else None,
+        "pending_approval": pending,
+        "round": _round(job),
         "candidates_total": total or 0,
         "candidates_scored": scored or 0,
-        "candidates_needs_review": needs_review or 0,
+        "candidates_needs_review": by_stage.get(m.CandidateStage.NEEDS_REVIEW, 0),
+        "candidates_new": by_stage.get(m.CandidateStage.NEW, 0),
+        "candidates_undecided": by_stage.get(m.CandidateStage.SCREENING, 0),
     }
 
 
-async def list_approvals(session: AsyncSession, job_id: uuid.UUID) -> list[m.Approval]:
+async def list_approvals(session: AsyncSession, job_id: uuid.UUID) -> list[dict[str, Any]]:
     await jobs_svc.get_job(session, job_id)
     stmt = select(m.Approval).where(m.Approval.job_id == job_id).order_by(m.Approval.created_at)
-    return list((await session.scalars(stmt)).all())
+    return [
+        {
+            "id": a.id,
+            "kind": a.kind,
+            "status": a.status,
+            "payload": await _with_names(session, job_id, a.payload)
+            if a.kind == m.ApprovalKind.SHORTLIST
+            else a.payload,
+            "created_at": a.created_at,
+            "decided_at": a.decided_at,
+        }
+        for a in (await session.scalars(stmt)).all()
+    ]
 
 
 async def get_ranking(session: AsyncSession, job_id: uuid.UUID) -> dict[str, Any]:
     """Ranked candidates with per-criterion scores and cited evidence (recruiter view)."""
     await jobs_svc.get_job(session, job_id)
-    rubric = await session.scalar(
-        select(m.Rubric)
-        .where(m.Rubric.job_id == job_id, m.Rubric.approved_at.is_not(None))
-        .order_by(m.Rubric.approved_at.desc())
-        .limit(1)
-    )
+    rubric = await jobs_svc.approved_rubric(session, job_id)
     if rubric is None:
         raise NotFoundError("no approved rubric yet")
 
@@ -250,16 +387,8 @@ async def rescore_candidate(
     """
     from app.agents import nodes  # local import: nodes imports the job services
 
-    await jobs_svc.get_job(session, job_id)
-    candidate = await session.get(m.Candidate, candidate_id)
-    if candidate is None or candidate.job_id != job_id:
-        raise NotFoundError(f"candidate {candidate_id} not found")
-    rubric = await session.scalar(
-        select(m.Rubric)
-        .where(m.Rubric.job_id == job_id, m.Rubric.approved_at.is_not(None))
-        .order_by(m.Rubric.approved_at.desc())
-        .limit(1)
-    )
+    await jobs_svc.get_candidate(session, job_id, candidate_id)
+    rubric = await jobs_svc.approved_rubric(session, job_id)
     if rubric is None:
         raise ConflictError(
             "the criteria are not approved yet, so there is nothing to score against"

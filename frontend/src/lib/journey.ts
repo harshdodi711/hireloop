@@ -11,7 +11,7 @@ import type { Phase, Snapshot } from "./api/types";
 
 export type StepState = "done" | "current" | "waiting" | "upcoming" | "skipped" | "failed";
 export type NextTone = "idle" | "working" | "you" | "done" | "failed";
-export type ActionKind = "start" | "approvals" | "candidates" | "retry";
+export type ActionKind = "start" | "retry" | "criteria" | "shortlist" | "interviews";
 
 export interface JourneyStep {
   id: string;
@@ -82,7 +82,7 @@ export function deriveJourney(input: JourneyInput): { steps: JourneyStep[]; next
     },
     {
       id: "interviews",
-      label: "Prepare AI interviews",
+      label: "Prepare interviews",
       state: interviewsReady
         ? "done"
         : phase === "interview_kit"
@@ -110,7 +110,7 @@ function nextStep(
 ): NextStepModel {
   const reviewNote =
     needsReview > 0
-      ? ` ${needsReview} candidate${needsReview === 1 ? "" : "s"} could not be scored reliably: open them under Candidates to read the resume yourself.`
+      ? ` ${needsReview} candidate${needsReview === 1 ? "" : "s"} could not be scored reliably: find them under "Needs review" and read the resume yourself.`
       : "";
 
   switch (phase) {
@@ -119,13 +119,13 @@ function nextStep(
         ? {
             tone: "idle",
             title: "This job has no resumes yet",
-            body: "Upload the resumes below. Screening starts as soon as they are in.",
+            body: "Add the resumes below. Screening starts as soon as they are in.",
           }
         : {
             tone: "idle",
             title: `Ready to screen ${total} candidate${total === 1 ? "" : "s"}`,
             body: has(ms, "rubric_approved")
-              ? "Every resume is graded against the rubric you locked at intake."
+              ? "Every resume is scored on the criteria you locked."
               : "The AI will first draft the criteria it scores people on, then stop and ask you to approve them. Nobody is scored before you do.",
             action: { label: "Start screening", kind: "start" },
           };
@@ -140,7 +140,7 @@ function nextStep(
         tone: "you",
         title: "Review the criteria",
         body: "These are what every candidate will be scored on. Edit anything that is wrong, then approve. Nobody is scored until you do.",
-        action: { label: "Review criteria", kind: "approvals" },
+        action: { label: "Review criteria", kind: "criteria" },
       };
     case "screening":
       return {
@@ -153,13 +153,13 @@ function nextStep(
         tone: "you",
         title: "Choose who to interview",
         body: `All ${scored} scored candidates are ranked. The AI suggests a shortlist, but you make the final call.` + reviewNote,
-        action: { label: "Review shortlist", kind: "approvals" },
+        action: { label: "Choose shortlist", kind: "shortlist" },
       };
     case "interview_kit":
       return {
         tone: "working",
-        title: "Preparing AI interview questions…",
-        body: "The AI is writing five tailored questions per shortlisted candidate for the AI Interview Agent.",
+        title: "Writing interview questions…",
+        body: "The AI is writing five questions for each person on your shortlist, aimed at what their resume left open.",
       };
     case "failed":
       return {
@@ -174,23 +174,21 @@ function nextStep(
         return {
           tone: "done",
           title: "Finished",
-          body: scored === 0 ? "No candidate could be scored." + reviewNote : "The run finished." + reviewNote,
-          action: { label: "View candidates", kind: "candidates" },
+          body: scored === 0 ? "No candidate could be scored." + reviewNote : "Everyone is scored." + reviewNote,
         };
       }
       if (shortlisted === 0) {
         return {
           tone: "done",
           title: "You rejected the shortlist, so the run ended",
-          body: "No AI interview kits were created. Scores and evidence are still available under Candidates.",
-          action: { label: "View candidates", kind: "candidates" },
+          body: "No interview questions were written. You can still choose people under Shortlist.",
         };
       }
       return {
         tone: "done",
-        title: interviewsReady ? "AI interviews ready" : "Finished",
-        body: `${shortlisted} candidate${shortlisted === 1 ? "" : "s"} shortlisted with tailored questions ready for the AI Interview Agent.` + reviewNote,
-        action: { label: "View candidates", kind: "candidates" },
+        title: interviewsReady ? "Ready to interview" : "Finished",
+        body: `Questions are ready for ${shortlisted} candidate${shortlisted === 1 ? "" : "s"}. Invite them to a written interview with the AI, or ask the questions yourself.` + reviewNote,
+        action: { label: "Open interviews", kind: "interviews" },
       };
     }
   }

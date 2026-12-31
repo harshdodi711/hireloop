@@ -11,6 +11,7 @@ from app.agents.state import (
     EvidenceItem,
     InterviewKit,
     InterviewQuestion,
+    InterviewTurn,
     RubricDraft,
     ScoredCriterion,
     ScreeningResult,
@@ -32,6 +33,9 @@ class FakeLLM:
         self.fail_for: set[str] = set()  # screening raises for these candidates
         self.fabricate: set[str] = set()  # these candidates always get invented quotes
         self.critic_rejections: dict[str, int] = {}  # candidate id -> times the critic objects
+        self.moves: list[InterviewTurn | Exception] = []  # the interviewer's next reactions
+        self.report_quote: str | None = None  # quote this instead of the candidate's words
+        self.report_fails = False
         self.gate: asyncio.Event | None = None
         self.screen_started = asyncio.Event()
         self.prompts: list[str] = []  # everything the "model" was shown
@@ -43,6 +47,26 @@ class FakeLLM:
         if schema is RubricDraft:
             self.rubric_feedback.append(kw["feedback"])
             return RubricDraft(criteria=CRITERIA)
+
+        if schema is InterviewTurn:
+            move = self.moves.pop(0) if self.moves else None
+            if isinstance(move, Exception):
+                raise move
+            return move or InterviewTurn(action="move_on", message="Thank you.")
+
+        if prompt_name == "interview_report":
+            if self.report_fails:
+                raise RuntimeError("secret internal detail")
+            answers = re.findall(r"\[([0-9a-f-]{36})\] Candidate: ([^\n]+)", kw["interview"])
+            mid, words = answers[0]
+            quote = self.report_quote or " ".join(words.split()[:4])
+            cited = EvidenceItem(chunk_id=mid, quote=quote)
+            return ScreeningResult(
+                scores=[
+                    ScoredCriterion(criterion=c["name"], score=4, rationale="r", evidence=[cited])
+                    for c in json.loads(kw["criteria"])
+                ]
+            )
 
         if schema is ScreeningResult:
             self.screen_started.set()
@@ -78,6 +102,7 @@ class FakeLLM:
                     Verdict(
                         criterion=item["criterion"],
                         supported=not (reject and i == 0),
+                        max_score=1.0 if reject and i == 0 else 5.0,
                         reason="the quote is about something else" if reject and i == 0 else "ok",
                     )
                     for i, item in enumerate(scored)

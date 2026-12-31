@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,7 +9,7 @@ from app.api.schemas import OverviewOut
 from app.config import get_settings
 from app.core import models as m
 from app.core.db import get_session
-from app.core.pricing import has_price
+from app.core.pricing import RETIRED, has_price
 from app.services import insight
 
 router = APIRouter(prefix="/overview", tags=["overview"])
@@ -30,17 +30,43 @@ class ActiveModels(BaseModel):
     # True when both chat models have list prices (core/pricing.py): the UI shows dollars.
     # Otherwise (free tiers, local) it shows token usage instead of a misleading $0.
     priced: bool
+    warnings: list[str]  # e.g. a configured model the provider has retired
 
 
 def active_models() -> ActiveModels:
     s = get_settings()
-    emb = (
-        "fake"
-        if s.embeddings_provider == "fake"
-        else f"{s.embeddings_provider}:{s.embedding_model}"
-    )
     priced = has_price(s.model_fast) and has_price(s.model_strong)
-    return ActiveModels(fast=s.model_fast, strong=s.model_strong, embeddings=emb, priced=priced)
+    return ActiveModels(
+        fast=s.model_fast,
+        strong=s.model_strong,
+        embeddings=s.embeddings_name,
+        priced=priced,
+        warnings=[
+            RETIRED[m_] for m_ in dict.fromkeys((s.model_fast, s.model_strong)) if m_ in RETIRED
+        ],
+    )
+
+
+class UsageGroup(BaseModel):
+    name: str  # a date, an agent step or a model
+    calls: int
+    tokens: int
+    cost_usd: float
+
+
+class UsageReport(BaseModel):
+    by_day: list[UsageGroup]  # oldest first, every day present
+    by_step: list[UsageGroup]
+    by_model: list[UsageGroup]
+    unpriced_models: list[str]
+
+
+@router.get("/usage", response_model=UsageReport)
+async def usage(
+    days: int = Query(default=30, ge=1, le=365), session: AsyncSession = Depends(get_session)
+) -> UsageReport:
+    """AI use over time, and which steps and models it went to."""
+    return UsageReport.model_validate(await insight.usage_report(session, days))
 
 
 class QuotaOut(BaseModel):

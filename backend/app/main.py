@@ -8,9 +8,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.agents.runtime import open_graph
-from app.api.routes import auth, evals, health, intake, jobs, overview, pipeline, search
+from app.api.routes import (
+    auth,
+    directory,
+    evals,
+    health,
+    intake,
+    interviews,
+    jobs,
+    overview,
+    pipeline,
+    search,
+)
 from app.config import get_settings
-from app.core.auth import require_user
+from app.core.auth import require_user, warn_if_unsafe
 from app.core.db import get_engine
 from app.core.errors import (
     ConflictError,
@@ -21,6 +32,7 @@ from app.core.errors import (
 )
 from app.core.logging import configure_logging, log
 from app.core.unhandled import CatchUnhandledErrors
+from app.services.interviews import resume_reports
 from app.services.pipeline import RunManager, resume_interrupted
 
 _STATUS = {
@@ -35,11 +47,13 @@ _STATUS = {
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
     log.info("api_starting")
+    warn_if_unsafe()
     async with open_graph() as graph:
         app.state.graph = graph
         app.state.runs = RunManager()
         # A crash mid-run loses nothing: pick up from the last checkpoint.
         await resume_interrupted(graph, app.state.runs)
+        await resume_reports()
         yield
         await app.state.runs.cancel_all()
     await get_engine().dispose()
@@ -70,7 +84,8 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth.router)
-    for module in (intake, jobs, pipeline, search, evals, overview):
+    app.include_router(interviews.public)
+    for module in (intake, jobs, pipeline, search, evals, overview, directory, interviews):
         app.include_router(module.router, dependencies=[Depends(require_user)])
     return app
 

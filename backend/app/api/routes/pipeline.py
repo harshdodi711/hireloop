@@ -32,6 +32,20 @@ async def start_pipeline(
     return PipelineStatus.model_validate(await svc.get_status(session, graph, job_id))
 
 
+@router.post(
+    "/pipeline/next-round", response_model=PipelineStatus, status_code=status.HTTP_202_ACCEPTED
+)
+async def next_round(
+    job_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    graph: CompiledStateGraph = Depends(get_graph),
+    runs: RunManager = Depends(get_runs),
+) -> PipelineStatus:
+    """Score late applicants against the same criteria and propose a shortlist again."""
+    await svc.next_round(session, graph, runs, job_id)
+    return PipelineStatus.model_validate(await svc.get_status(session, graph, job_id))
+
+
 @router.get("/pipeline", response_model=PipelineStatus)
 async def pipeline_status(
     job_id: uuid.UUID,
@@ -85,8 +99,11 @@ async def events(
     async def stream() -> AsyncIterator[str]:
         last, quiet = "", 0
         while not await request.is_disconnected():
-            async with session_scope() as s:
-                payload = json.dumps(await insight.snapshot(s, graph, job_id), default=str)
+            try:
+                async with session_scope() as s:
+                    payload = json.dumps(await insight.snapshot(s, graph, job_id), default=str)
+            except NotFoundError:  # the job was deleted while someone was watching
+                return
             if payload != last:
                 last, quiet = payload, 0
                 yield f"data: {payload}\n\n"

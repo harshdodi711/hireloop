@@ -55,6 +55,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/interview/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open Interview */
+        get: operations["open_interview_interview__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/{token}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Interview */
+        post: operations["start_interview_interview__token__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/{token}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Question
+         * @description Save an answer. The response holds the next question, or says the interview is finished.
+         */
+        post: operations["answer_question_interview__token__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interview/{token}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Interview
+         * @description End early. The answers so far are kept and scored.
+         */
+        post: operations["finish_interview_interview__token__finish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/intake/parse-jd": {
         parameters: {
             query?: never;
@@ -184,7 +258,35 @@ export interface paths {
         get: operations["get_job_jobs__job_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Job
+         * @description Delete a job with its candidates, resumes, scores and approvals. Cannot be undone.
+         */
+        delete: operations["delete_job_jobs__job_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/candidates/{candidate_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Candidate Detail
+         * @description Scores with quotes, the redacted resume, GitHub profile and interview questions.
+         */
+        get: operations["candidate_detail_jobs__job_id__candidates__candidate_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Candidate
+         * @description Delete one person: resume, text, scores and interview questions. Cannot be undone.
+         */
+        delete: operations["delete_candidate_jobs__job_id__candidates__candidate_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -236,26 +338,6 @@ export interface paths {
         };
         /** List Candidates */
         get: operations["list_candidates_jobs__job_id__candidates_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/jobs/{job_id}/candidates/{candidate_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Candidate Detail
-         * @description Scores with quotes, the redacted resume, GitHub profile and interview questions.
-         */
-        get: operations["candidate_detail_jobs__job_id__candidates__candidate_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -338,6 +420,26 @@ export interface paths {
          * @description Draft the rubric and pause for approval. Also continues a run cut off by a crash.
          */
         post: operations["start_pipeline_jobs__job_id__pipeline_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/pipeline/next-round": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Next Round
+         * @description Score late applicants against the same criteria and propose a shortlist again.
+         */
+        post: operations["next_round_jobs__job_id__pipeline_next_round_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -458,7 +560,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/evals/latest": {
+    "/evals": {
         parameters: {
             query?: never;
             header?: never;
@@ -466,10 +568,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Latest Eval
-         * @description The most recent `hireloop eval` report, or null if none has been run.
+         * Eval Board
+         * @description Saved `hireloop eval` reports, and whether one describes the models in use now.
          */
-        get: operations["latest_eval_evals_latest_get"];
+        get: operations["eval_board_evals_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -498,6 +600,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/overview/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage
+         * @description AI use over time, and which steps and models it went to.
+         */
+        get: operations["usage_overview_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/overview/quota": {
         parameters: {
             query?: never;
@@ -507,11 +629,115 @@ export interface paths {
         };
         /**
          * Quota
-         * @description Tokens used today (counted by the app) and what the provider says is left, if it says.
+         * @description Tokens used today (counted by the app) .
          */
         get: operations["quota_overview_quota_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All Candidates
+         * @description Every candidate across all jobs, with score and rank within their job.
+         */
+        get: operations["all_candidates_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/interviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Interviews
+         * @description Prepared interview questions for shortlisted candidates.
+         */
+        get: operations["interviews_interviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity
+         * @description The audit log, newest first: all of it, one job's, or only what people or the AI did.
+         */
+        get: operations["activity_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/candidates/{candidate_id}/interview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Interview
+         * @description The interview with its transcript and report, or null when no link was made yet.
+         */
+        get: operations["get_interview_jobs__job_id__candidates__candidate_id__interview_get"];
+        put?: never;
+        /**
+         * Create Link
+         * @description Make the interview link, or replace it: the previous link stops working.
+         */
+        post: operations["create_link_jobs__job_id__candidates__candidate_id__interview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{job_id}/candidates/{candidate_id}/interview/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Report
+         * @description Write the report again after it failed.
+         */
+        post: operations["retry_report_jobs__job_id__candidates__candidate_id__interview_report_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -535,6 +761,18 @@ export interface components {
             embeddings: string;
             /** Priced */
             priced: boolean;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** AnswerIn */
+        AnswerIn: {
+            /** Text */
+            text: string;
+            /**
+             * Turn
+             * @description How many messages the page showed when this was written
+             */
+            turn: number;
         };
         /**
          * ApprovalKind
@@ -567,6 +805,42 @@ export interface components {
          * @enum {string}
          */
         ApprovalStatus: "pending" | "approved" | "rejected";
+        /** AuditItem */
+        AuditItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Actor */
+            actor: string;
+            /** Action */
+            action: string;
+            /** Target */
+            target: string;
+            /** Who */
+            who: string | null;
+            /** Job Id */
+            job_id: string | null;
+            /** Job Title */
+            job_title: string | null;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+        };
+        /** AuditPage */
+        AuditPage: {
+            /** Items */
+            items: components["schemas"]["AuditItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** Body_parse_jd_intake_parse_jd_post */
         Body_parse_jd_intake_parse_jd_post: {
             /** File */
@@ -609,10 +883,6 @@ export interface components {
             } | null;
             /** Interview Questions */
             interview_questions: components["schemas"]["InterviewQuestionOut"][];
-            /** Interview Session Id */
-            interview_session_id?: string | null;
-            /** Interview Status */
-            interview_status?: string | null;
         };
         /** CandidateEvaluation */
         CandidateEvaluation: {
@@ -808,6 +1078,22 @@ export interface components {
             /** Issues */
             issues: components["schemas"]["Issue"][];
         };
+        /**
+         * EvalBoard
+         * @description Every saved report, and how the newest matching one relates to the app as configured.
+         */
+        EvalBoard: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "current" | "outdated" | "missing";
+            /** Reason */
+            reason: string;
+            current: components["schemas"]["EvalReport"] | null;
+            /** Reports */
+            reports: components["schemas"]["EvalReport"][];
+        };
         /** EvalReport */
         EvalReport: {
             /**
@@ -821,6 +1107,10 @@ export interface components {
             };
             /** Embeddings */
             embeddings: string;
+            /** Prompt Versions */
+            prompt_versions?: {
+                [key: string]: string;
+            };
             /** Dataset */
             dataset: {
                 [key: string]: number;
@@ -897,6 +1187,92 @@ export interface components {
             /** Flags */
             flags: string[];
         };
+        /** InterviewKitOut */
+        InterviewKitOut: {
+            /**
+             * Candidate Id
+             * Format: uuid
+             */
+            candidate_id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Label */
+            label: string;
+            /** Score */
+            score: number | null;
+            /** Rank */
+            rank: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Questions */
+            questions: components["schemas"]["InterviewQuestionOut"][];
+            status: components["schemas"]["InterviewStatus"] | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Interview Score */
+            interview_score: number | null;
+        };
+        /** InterviewMessageOut */
+        InterviewMessageOut: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @description question, follow_up, clarify or answer
+             */
+            kind: string;
+            /**
+             * Question
+             * @description Index of the prepared question it belongs to
+             */
+            question: number;
+            /** Text */
+            text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** InterviewOut */
+        InterviewOut: {
+            status: components["schemas"]["InterviewStatus"];
+            /** Token */
+            token: string | null;
+            /** Expired */
+            expired: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Started At */
+            started_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Total Questions */
+            total_questions: number;
+            /** Answered Questions */
+            answered_questions: number;
+            /** Messages */
+            messages: components["schemas"]["InterviewMessageOut"][];
+            report: components["schemas"]["InterviewReport"] | null;
+            /** Report Error */
+            report_error: string | null;
+        };
         /** InterviewQuestionOut */
         InterviewQuestionOut: {
             /** Criterion */
@@ -906,6 +1282,24 @@ export interface components {
             /** Why */
             why: string;
         };
+        /** InterviewReport */
+        InterviewReport: {
+            /** Overall */
+            overall: number;
+            /** Scores */
+            scores: components["schemas"]["EvaluationOut"][];
+            /** Not Asked */
+            not_asked: string[];
+            /** Model */
+            model: string;
+            /** Prompt Version */
+            prompt_version: string;
+        };
+        /**
+         * InterviewStatus
+         * @enum {string}
+         */
+        InterviewStatus: "ready" | "in_progress" | "finished";
         /** Issue */
         Issue: {
             /**
@@ -1204,6 +1598,79 @@ export interface components {
             candidates_scored: number;
             /** Candidates Needs Review */
             candidates_needs_review: number;
+            /** Candidates New */
+            candidates_new: number;
+            /** Candidates Undecided */
+            candidates_undecided: number;
+            /** Round */
+            round: number;
+        };
+        /** PoolCandidate */
+        PoolCandidate: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Job Title */
+            job_title: string;
+            /** Label */
+            label: string;
+            stage: components["schemas"]["CandidateStage"];
+            /** Flags */
+            flags: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Score */
+            score: number | null;
+            /** Rank */
+            rank: number | null;
+            /** Must Have Gaps */
+            must_have_gaps: string[];
+            /** Strengths */
+            strengths: string[];
+        };
+        /** PublicInterview */
+        PublicInterview: {
+            /** Job Title */
+            job_title: string;
+            status: components["schemas"]["InterviewStatus"];
+            /** Expired */
+            expired: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Total Questions */
+            total_questions: number;
+            /** Question */
+            question: number;
+            /** Turn */
+            turn: number;
+            /** Max Answer Chars */
+            max_answer_chars: number;
+            /** Messages */
+            messages: components["schemas"]["PublicMessage"][];
+        };
+        /** PublicMessage */
+        PublicMessage: {
+            /** Kind */
+            kind: string;
+            /** Question */
+            question: number;
+            /** Lead */
+            lead: string | null;
+            /** Text */
+            text: string;
         };
         /** QuotaOut */
         QuotaOut: {
@@ -1245,12 +1712,27 @@ export interface components {
             /** Evaluations */
             evaluations: components["schemas"]["EvaluationOut"][];
         };
+        /** RankedCriterion */
+        RankedCriterion: {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Weight */
+            weight: number;
+            /**
+             * Must Have
+             * @default false
+             */
+            must_have: boolean;
+        };
         /** RankingOut */
         RankingOut: {
             /** Criteria */
-            criteria: {
-                [key: string]: unknown;
-            }[];
+            criteria: components["schemas"]["RankedCriterion"][];
             /** Ranking */
             ranking: components["schemas"]["RankedCandidate"][];
             /** Needs Review */
@@ -1430,6 +1912,17 @@ export interface components {
             /** Cost Usd */
             cost_usd: number;
         };
+        /** UsageGroup */
+        UsageGroup: {
+            /** Name */
+            name: string;
+            /** Calls */
+            calls: number;
+            /** Tokens */
+            tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+        };
         /** UsageOut */
         UsageOut: {
             total: components["schemas"]["UsageBucket"];
@@ -1443,6 +1936,17 @@ export interface components {
             unpriced_models: string[];
             /** Langfuse Enabled */
             langfuse_enabled: boolean;
+        };
+        /** UsageReport */
+        UsageReport: {
+            /** By Day */
+            by_day: components["schemas"]["UsageGroup"][];
+            /** By Step */
+            by_step: components["schemas"]["UsageGroup"][];
+            /** By Model */
+            by_model: components["schemas"]["UsageGroup"][];
+            /** Unpriced Models */
+            unpriced_models: string[];
         };
         /** ValidationError */
         ValidationError: {
@@ -1558,6 +2062,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    open_interview_interview__token__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicInterview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_interview_interview__token__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicInterview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_question_interview__token__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicInterview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_interview_interview__token__finish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicInterview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1796,6 +2428,97 @@ export interface operations {
             };
         };
     };
+    delete_job_jobs__job_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    candidate_detail_jobs__job_id__candidates__candidate_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_candidate_jobs__job_id__candidates__candidate_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_settings_jobs__job_id__settings_patch: {
         parameters: {
             query?: never;
@@ -1884,38 +2607,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidateOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    candidate_detail_jobs__job_id__candidates__candidate_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-                candidate_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CandidateDetail"];
                 };
             };
             /** @description Validation Error */
@@ -2027,6 +2718,37 @@ export interface operations {
         };
     };
     start_pipeline_jobs__job_id__pipeline_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_round_jobs__job_id__pipeline_next_round_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2250,7 +2972,7 @@ export interface operations {
             };
         };
     };
-    latest_eval_evals_latest_get: {
+    eval_board_evals_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -2265,7 +2987,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EvalReport"] | null;
+                    "application/json": components["schemas"]["EvalBoard"];
                 };
             };
         };
@@ -2290,6 +3012,37 @@ export interface operations {
             };
         };
     };
+    usage_overview_usage_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     quota_overview_quota_get: {
         parameters: {
             query?: never;
@@ -2306,6 +3059,178 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuotaOut"];
+                };
+            };
+        };
+    };
+    all_candidates_candidates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoolCandidate"][];
+                };
+            };
+        };
+    };
+    interviews_interviews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewKitOut"][];
+                };
+            };
+        };
+    };
+    activity_activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+                job_id?: string | null;
+                by?: ("person" | "ai") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_interview_jobs__job_id__candidates__candidate_id__interview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_link_jobs__job_id__candidates__candidate_id__interview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_report_jobs__job_id__candidates__candidate_id__interview_report_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                candidate_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

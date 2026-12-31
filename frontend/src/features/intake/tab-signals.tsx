@@ -59,7 +59,7 @@ export function SignalsTab({
               className="mt-2 w-full accent-[var(--primary)]"
             />
           </Field>
-          <Field label="Missing info policy" {...pill("controls.missing_info")} hint="When a resume says nothing about a knockout: flag it to ask the candidate, or count it as a fail.">
+          <Field label="Missing info policy" {...pill("controls.missing_info")} hint="When a resume says nothing about a must-pass rule: flag it to ask the candidate, or count it as a fail.">
             <Segmented
               label="Missing info policy"
               value={c.missing_info}
@@ -103,7 +103,7 @@ function FlagList({ kind, rubric, onChange }: { kind: FlagKey; rubric: Rubric; o
   const Icon = green ? ThumbsUp : ThumbsDown;
   return (
     <Card
-      title={green ? "Green flags" : "Red flags"}
+      title={green ? "Good signs" : "Bad signs"}
       description={green ? "Boosters: raise the Impact & scope score." : "Penalties: lower the Impact & scope score."}
       aside={<Icon className={cn("size-4", green ? "text-success" : "text-destructive")} aria-hidden />}
     >

@@ -1,8 +1,12 @@
+import pytest
+
 from app.agents.scoring import (
     Issue,
     apply_critic_caps,
     clean_chunk_id,
     dropped_evidence,
+    match_names,
+    missing_scores,
     normalise_screening,
     quote_in_chunk,
     rank_candidates,
@@ -91,7 +95,7 @@ def test_critic_caps_only_lower_scores_and_say_why() -> None:
         },
     ]
     issues = [
-        Issue("Kafka", "only a mention"),
+        Issue("Kafka", "only a mention", max_score=1.0),
         Issue("Go", "scored 4 but no verified quote supports it.", missing_evidence=True),
         Issue("Docs", "thin"),
     ]
@@ -151,3 +155,50 @@ def test_normalise_drops_fake_quotes_and_unknown_chunks_and_fills_gaps() -> None
         "rationale": "Not assessed by the model.",
         "evidence": [],
     }
+
+
+def test_a_partly_supported_score_loses_only_what_the_critic_took() -> None:
+    row = {
+        "criterion": "Kafka",
+        "score": 5.0,
+        "rationale": "r",
+        "evidence": [{"chunk_id": "c", "quote": "ran kafka"}],
+    }
+    out, lowered = apply_critic_caps([row], [Issue("Kafka", "one project", max_score=3.0)])
+    assert (out[0]["score"], lowered) == (3.0, 1)
+    # A critic that gives no ceiling, or one above the score, changes nothing.
+    for ceiling in (None, 5.0):
+        assert apply_critic_caps([row], [Issue("Kafka", "r", max_score=ceiling)]) == ([row], 0)
+
+
+@pytest.mark.parametrize(
+    ("given", "names", "expected"),
+    [
+        (["Kafka experience"], ["Kafka"], {0: "Kafka"}),
+        (["kafka/event streaming"], ["Kafka / Event streaming"], {0: "Kafka / Event streaming"}),
+        # The closer of two names that both fit wins, and the other stays free.
+        (["Python skills"], ["Python and SQL", "Python"], {0: "Python"}),
+        (["Python", "SQL work"], ["Python and SQL", "Python", "SQL"], {0: "Python", 1: "SQL"}),
+        (["C++", "C"], ["C", "C++"], {0: "C++", 1: "C"}),
+        (["Cloud"], ["AWS cloud", "GCP cloud"], {}),  # a tie is not guessed
+        (["Leadership"], ["Kafka"], {}),
+    ],
+)
+def test_reworded_names_find_their_criterion(
+    given: list[str], names: list[str], expected: dict[int, str]
+) -> None:
+    assert match_names(given, names) == expected
+
+
+def test_a_criterion_the_model_skipped_is_reported_not_scored_zero() -> None:
+    result = ScreeningResult(
+        scores=[ScoredCriterion(criterion="Kafka", score=0, rationale="No evidence.", evidence=[])]
+    )
+    issues = missing_scores(normalise_screening(result, CRITERIA, {"c1": "Built things"}))
+    assert [i.criterion for i in issues] == ["Python"]  # Kafka really was given a 0
+    assert "exactly this name" in str(issues[0])
+
+
+def test_quotes_with_accents_are_checked_like_any_other() -> None:
+    assert quote_in_chunk("Führte Kafka ein", "2021: führte Kafka ein.")
+    assert not quote_in_chunk("Führte Kafka ein", "2021: fuhrte Kafka aus.")

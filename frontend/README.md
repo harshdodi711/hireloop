@@ -6,7 +6,7 @@ Architecture, setup and deployment: see the [root README](../README.md).
 ```powershell
 npm install
 npm run dev        # http://localhost:3000 (API at NEXT_PUBLIC_API_URL, default http://localhost:8000)
-npm run test       # vitest: workflow steps, quote highlighting, rubric validation
+npm run test       # vitest
 npm run typecheck
 npm run gen:api    # regenerate src/lib/api/schema.d.ts from the backend's OpenAPI schema
 ```

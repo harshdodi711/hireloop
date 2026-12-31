@@ -8,10 +8,10 @@ import type { Rubric, RubricIssue } from "@/lib/api/client";
 export type WizardTab = 1 | 2 | 3 | 4;
 
 export const TABS: { n: WizardTab; title: string; hint: string; sections: string[] }[] = [
-  { n: 1, title: "Role & basics", hint: "Who you are hiring", sections: ["role"] },
-  { n: 2, title: "Hard knockouts", hint: "Pass / fail filters", sections: ["knockouts"] },
-  { n: 3, title: "Weighted criteria", hint: "What is scored", sections: ["weights", "must_have", "nice_to_have", "custom_criteria"] },
-  { n: 4, title: "Signals & guardrails", hint: "Flags and controls", sections: ["green_flags", "red_flags", "controls"] },
+  { n: 1, title: "The role", hint: "Who you are hiring", sections: ["role"] },
+  { n: 2, title: "Must-pass rules", hint: "Pass or fail", sections: ["knockouts"] },
+  { n: 3, title: "What to score", hint: "Skills and their weight", sections: ["weights", "must_have", "nice_to_have", "custom_criteria"] },
+  { n: 4, title: "Shortlist rules", hint: "Good and bad signs, limits", sections: ["green_flags", "red_flags", "controls"] },
 ];
 
 export const SENIORITY = ["intern", "junior", "mid", "senior", "staff", "principal", "lead", "manager", "director"] as const;

@@ -5,12 +5,12 @@ import uuid
 from collections.abc import Iterable
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import InvalidDocumentError, NotFoundError
 from app.core.logging import log
-from app.core.models import Candidate, Job
+from app.core.models import Approval, ApprovalKind, AuditLog, Candidate, Job, Rubric
 from app.rag.ingest import IngestResult, ingest_resume
 
 
@@ -39,6 +39,55 @@ async def list_candidates(session: AsyncSession, job_id: uuid.UUID) -> list[Cand
         .order_by(Candidate.created_at, Candidate.id)
     )
     return list((await session.scalars(stmt)).all())
+
+
+async def approved_rubric(session: AsyncSession, job_id: uuid.UUID) -> Rubric | None:
+    """The criteria this job is scored against: the ones approved last."""
+    return await session.scalar(
+        select(Rubric)
+        .where(Rubric.job_id == job_id, Rubric.approved_at.is_not(None))
+        .order_by(Rubric.approved_at.desc())
+        .limit(1)
+    )
+
+
+async def get_candidate(
+    session: AsyncSession, job_id: uuid.UUID, candidate_id: uuid.UUID
+) -> Candidate:
+    candidate = await session.get(Candidate, candidate_id)
+    if candidate is None or candidate.job_id != job_id:
+        raise NotFoundError(f"candidate {candidate_id} not found")
+    return candidate
+
+
+async def delete_candidate_rows(session: AsyncSession, candidate: Candidate) -> None:
+    """Remove a person: resume file, text, search index, scores and interview questions.
+
+    The database cascades most of it. Interview kits point to the candidate from inside JSON, so
+    they are removed here. The audit log keeps what happened, by id only.
+    """
+    await session.execute(
+        delete(Approval).where(
+            Approval.kind == ApprovalKind.OUTREACH,
+            Approval.payload["candidate_id"].astext == str(candidate.id),
+        )
+    )
+    session.add(
+        AuditLog(
+            actor="user", action="candidate_deleted", target=f"job:{candidate.job_id}", detail={}
+        )
+    )
+    await session.execute(delete(Candidate).where(Candidate.id == candidate.id))
+
+
+async def delete_job_rows(session: AsyncSession, job: Job) -> None:
+    """Remove a job and everything that hangs off it, by database cascade."""
+    session.add(
+        AuditLog(
+            actor="user", action="job_deleted", target=f"job:{job.id}", detail={"title": job.title}
+        )
+    )
+    await session.execute(delete(Job).where(Job.id == job.id))
 
 
 async def ingest_files(

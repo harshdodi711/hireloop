@@ -125,7 +125,7 @@ export function Copilot({
         {busy && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="size-3.5 animate-spin text-ai" aria-hidden />
-            {messages.length <= 1 ? "Drafting all four steps…" : "Updating the rubric…"}
+            {messages.length <= 1 ? "Drafting all four steps…" : "Updating the criteria…"}
           </div>
         )}
         <div ref={end} />

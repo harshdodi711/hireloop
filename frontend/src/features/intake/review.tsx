@@ -61,7 +61,7 @@ export function RubricSummary({ rubric, onGoTo }: { rubric: Rubric; onGoTo?: (st
 
   return (
     <div className="space-y-4">
-      <Section title="Role" step={1} onGoTo={onGoTo}>
+      <Section title="The role" step={1} onGoTo={onGoTo}>
         <p className="text-base font-semibold">{role.title || "Untitled role"}</p>
         <dl className="mt-2 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
           <Row label="Seniority" value={role.seniority[0].toUpperCase() + role.seniority.slice(1)} />
@@ -73,7 +73,7 @@ export function RubricSummary({ rubric, onGoTo }: { rubric: Rubric; onGoTo?: (st
         </dl>
       </Section>
 
-      <Section title="Hard knockouts" step={2} onGoTo={onGoTo}>
+      <Section title="Must-pass rules" step={2} onGoTo={onGoTo}>
         {knockouts.length ? (
           <ul className="space-y-1.5 text-sm">
             {knockouts.map((k) => (
@@ -84,11 +84,11 @@ export function RubricSummary({ rubric, onGoTo }: { rubric: Rubric; onGoTo?: (st
             ))}
           </ul>
         ) : (
-          <Empty>No knockouts: every resume gets scored.</Empty>
+          <Empty>None: every resume gets scored.</Empty>
         )}
       </Section>
 
-      <Section title="Scoring" step={3} onGoTo={onGoTo}>
+      <Section title="What to score" step={3} onGoTo={onGoTo}>
         <BarPreview rubric={rubric} />
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
@@ -115,19 +115,19 @@ export function RubricSummary({ rubric, onGoTo }: { rubric: Rubric; onGoTo?: (st
         )}
       </Section>
 
-      <Section title="Signals & guardrails" step={4} onGoTo={onGoTo}>
+      <Section title="Shortlist rules" step={4} onGoTo={onGoTo}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-success">
               <ThumbsUp className="size-3" aria-hidden />
-              Green flags
+              Good signs
             </p>
             <Chips items={rubric.green_flags.map((f) => f.label)} empty="None" />
           </div>
           <div>
             <p className="mb-1.5 flex items-center gap-1 text-xs font-medium text-destructive">
               <ThumbsDown className="size-3" aria-hidden />
-              Red flags
+              Bad signs
             </p>
             <Chips items={rubric.red_flags.map((f) => f.label)} empty="None" />
           </div>
@@ -176,7 +176,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-3 sm:justify-start">
       <dt className="w-28 shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 truncate">{value}</dd>
+      <dd className="min-w-0 break-words">{value}</dd>
     </div>
   );
 }

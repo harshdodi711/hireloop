@@ -1,14 +1,13 @@
 """Print the latest eval results as a markdown table: `uv run python scripts/eval_markdown.py`.
 
-Used to keep the README's "Measured quality" section equal to data/eval/latest.json.
+Used to keep the README's evaluation table equal to the newest saved report.
 """
 
-import json
 import sys
-from pathlib import Path
 
-path = Path(__file__).resolve().parents[2] / "data" / "eval" / "latest.json"
-report = json.loads(path.read_text(encoding="utf-8"))
+from app.evals.report import load_reports
+
+report = load_reports()[0].model_dump(mode="json")
 sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
 
 result = {True: "meets target", False: "**below target**", None: "not measured"}

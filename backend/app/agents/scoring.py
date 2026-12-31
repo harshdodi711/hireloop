@@ -7,12 +7,15 @@ from typing import Any
 
 from app.agents.state import MUST_HAVE_MIN_SCORE, ScreeningResult
 
-_WORD = re.compile(r"[a-z0-9]+")
+_WORD = re.compile(r"[^\W_]+")  # letters and digits of any alphabet
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 MIN_QUOTE_WORDS = 2  # a single word ("Kafka") is a mention, not a quotable piece of evidence
 
 FIX_HINT = "Lower the score to what the quote shows, or cite stronger evidence."
 NO_QUOTE_HINT = "Cite a verbatim quote or lower the score."
+NOT_SCORED_HINT = "Return an entry for it with exactly this name."
+NOT_ASSESSED = "Not assessed by the model."
+NAME_MATCH = 0.6  # share of words two names must have in common to be the same criterion
 
 
 def _words(text: str) -> list[str]:
@@ -51,6 +54,55 @@ def _resolve_chunk(chunk_id: str, quote: str, chunks: Mapping[str, str]) -> str 
     return next((other for other, text in chunks.items() if quote_in_chunk(quote, text)), None)
 
 
+def match_names(given: Sequence[str], names: Sequence[str]) -> dict[int, str]:
+    """Which rubric criterion each name the model returned belongs to (by position in `given`).
+
+    Models reword names ("Kafka experience" for "Kafka"). Exact matches are settled first. What
+    is left is paired by shared words, best pair first and each criterion once. A name that fits
+    two criteria equally well is left out rather than guessed.
+    """
+    matched: dict[int, str] = {}
+    free = {n: _words(n) for n in names}
+    for i, g in enumerate(given):
+        hit = next((n for n in free if n.strip().lower() == g.strip().lower()), None)
+        if hit is not None:
+            matched[i] = hit
+            del free[hit]
+
+    def alike(a: list[str], b: list[str]) -> float:
+        x, y = set(a), set(b)
+        if not x or not y:
+            return 0.0
+        share = len(x & y) / len(x | y)
+        # One name inside the other only added or dropped words: always close enough, and the
+        # closer of two such names still wins.
+        return NAME_MATCH + (1 - NAME_MATCH) * share if x <= y or y <= x else share
+
+    while True:
+        pairs = sorted(
+            (
+                (alike(_words(g), w), i, n)
+                for i, g in enumerate(given)
+                if i not in matched
+                for n, w in free.items()
+            ),
+            reverse=True,
+        )
+        sure = next(
+            (
+                (i, n)
+                for score, i, n in pairs
+                if score >= NAME_MATCH
+                and not any(s >= score and j == i and o != n for s, j, o in pairs)
+            ),
+            None,
+        )
+        if sure is None:
+            return matched
+        matched[sure[0]] = sure[1]
+        del free[sure[1]]
+
+
 @dataclass(frozen=True)
 class Issue:
     """One thing the critic found wrong with one score."""
@@ -58,9 +110,18 @@ class Issue:
     criterion: str
     reason: str
     missing_evidence: bool = False
+    not_scored: bool = False
+    max_score: float | None = None  # the most its quotes justify, when a judge said so
 
     def __str__(self) -> str:
-        hint = NO_QUOTE_HINT if self.missing_evidence else FIX_HINT
+        if self.not_scored:
+            hint = NOT_SCORED_HINT
+        elif self.missing_evidence:
+            hint = NO_QUOTE_HINT
+        else:
+            hint = FIX_HINT
+            if self.max_score is not None:
+                hint = f"These quotes support at most {self.max_score:g}. {hint}"
         return f"{self.criterion}: {self.reason} {hint}"
 
 
@@ -72,19 +133,20 @@ def normalise_screening(
     """One row per rubric criterion, in rubric order.
 
     Evidence is kept only if its quote really appears in a retrieved source (see
-    `quote_in_chunk`), attributed to the source that contains it. Criteria the model skipped
-    score 0 so a candidate is never ranked on a gap.
+    `quote_in_chunk`), attributed to the source that contains it. A criterion the model skipped
+    gets a placeholder that `missing_scores` reports: it is asked for again, never saved as a 0.
     """
-    by_name = {s.criterion.strip().lower(): s for s in result.scores}
+    matched = match_names([s.criterion for s in result.scores], [str(c["name"]) for c in criteria])
+    by_name = {name: result.scores[i] for i, name in matched.items()}
     rows: list[dict[str, Any]] = []
     for c in criteria:
-        scored = by_name.get(str(c["name"]).strip().lower())
+        scored = by_name.get(str(c["name"]))
         if scored is None:
             rows.append(
                 {
                     "criterion": c["name"],
                     "score": 0.0,
-                    "rationale": "Not assessed by the model.",
+                    "rationale": NOT_ASSESSED,
                     "evidence": [],
                 }
             )
@@ -106,6 +168,15 @@ def normalise_screening(
             }
         )
     return rows
+
+
+def missing_scores(rows: Sequence[Mapping[str, Any]]) -> list[Issue]:
+    """Criteria the model returned nothing for. Silence is not evidence of a missing skill."""
+    return [
+        Issue(criterion=str(r["criterion"]), reason="was not scored.", not_scored=True)
+        for r in rows
+        if r["rationale"] == NOT_ASSESSED
+    ]
 
 
 def dropped_evidence(
@@ -142,9 +213,10 @@ def apply_critic_caps(
 ) -> tuple[list[dict[str, Any]], int]:
     """The critic has the last word, and it only ever lowers a score.
 
-    A flagged score with no verified quote becomes 0; one whose quote does not justify it is
-    capped at 1 (a bare mention). The change is written into the rationale so a recruiter can
-    see it. Returns the new rows and how many scores were lowered.
+    A flagged score with no verified quote becomes 0. One whose quotes are real but weaker than
+    the score becomes the most the critic says they justify, so a 5 that deserved a 4 loses one
+    point and not four. The change is written into the rationale so a recruiter can see it.
+    Returns the new rows and how many scores were lowered.
     """
     by_name = {i.criterion.strip().lower(): i for i in issues}
     out: list[dict[str, Any]] = []
@@ -154,7 +226,10 @@ def apply_critic_caps(
         if issue is None or r["score"] <= 0:
             out.append(r)
             continue
-        cap = 0.0 if not r["evidence"] else min(float(r["score"]), 1.0)
+        if not r["evidence"]:
+            cap = 0.0
+        else:
+            cap = r["score"] if issue.max_score is None else min(r["score"], issue.max_score)
         if cap >= r["score"]:
             out.append(r)
             continue

@@ -1,14 +1,12 @@
+"use client";
+
+import { motion } from "motion/react";
+
 import { formatScore } from "@/lib/format";
+import { scoreStep } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
-/** Colour follows meaning: strong match is green, middling is the brand colour, weak is amber. */
-function toneFor(value: number) {
-  if (value >= 3.5) return "text-success";
-  if (value >= 2.5) return "text-primary";
-  return "text-warning";
-}
-
-/** A 0 to 5 score drawn as a ring with the number in the middle. */
+/** A 0 to 5 score drawn as a ring that sweeps to its value, with the number in the middle. */
 export function ScoreRing({
   value,
   max = 5,
@@ -22,12 +20,12 @@ export function ScoreRing({
 }) {
   const stroke = Math.max(3, Math.round(size / 11));
   const r = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * r;
-  const pct = Math.max(0, Math.min(1, value / max));
+  const share = Math.max(0, Math.min(1, value / max));
+  const ring = { cx: size / 2, cy: size / 2, r, fill: "none", strokeWidth: stroke };
   return (
     <div
-      className={cn("relative shrink-0", toneFor(value), className)}
-      style={{ width: size, height: size }}
+      className={cn("relative shrink-0", className)}
+      style={{ width: size, height: size, color: `var(--score-${Math.max(1, scoreStep(value))})` }}
       role="meter"
       aria-valuemin={0}
       aria-valuemax={max}
@@ -35,22 +33,18 @@ export function ScoreRing({
       aria-label={`Match ${formatScore(value)} out of ${max}`}
     >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="currentColor" strokeOpacity={0.15} strokeWidth={stroke} />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
+        <circle {...ring} stroke="var(--border)" />
+        <motion.circle
+          {...ring}
           stroke="currentColor"
-          strokeWidth={stroke}
           strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - pct)}
-          className="transition-[stroke-dashoffset] duration-500"
+          initial={{ pathLength: 0 }}
+          animate={{ pathLength: share }}
+          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
         />
       </svg>
       <span
-        className="num absolute inset-0 flex items-center justify-center font-semibold text-foreground"
+        className="absolute inset-0 flex items-center justify-center font-semibold text-foreground tabular-nums"
         style={{ fontSize: Math.round(size * 0.32) }}
       >
         {formatScore(value)}

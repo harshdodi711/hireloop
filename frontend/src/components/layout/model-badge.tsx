@@ -1,14 +1,16 @@
 "use client";
 
-import { Cpu } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
+import Link from "next/link";
 
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useQuota } from "@/lib/api/hooks";
 
 const PROVIDERS: Record<string, string> = {
   google_genai: "Gemini",
 };
 
-/** "google_genai:gemini-3.5-flash" -> { provider: "Gemini", model: "gemini-3.5-flash" }. */
+/** "google_genai:gemini-3.8-flash" -> { provider: "Gemini", model: "gemini-3.8-flash" }. */
 export function describeModel(name: string): { provider: string; model: string } {
   const colon = name.indexOf(":");
   const prefix = colon > 0 ? name.slice(0, colon) : "";
@@ -18,37 +20,32 @@ export function describeModel(name: string): { provider: string; model: string }
   return { provider, model: rest.split("/").pop() ?? rest };
 }
 
-/** Which AI models the API is configured to use, as set in .env. Details on hover. */
+export const describeEmbeddings = (name: string) => (name === "fake" ? "offline keyword vectors" : describeModel(name).model);
+
+/** Only there when something is wrong with the AI models. Evaluations has the full story. */
 export function ModelBadge() {
   const { data } = useQuota();
-  // An API started before this field existed sends no `models`: show nothing rather than crash.
-  if (!data?.models) return null;
-
-  const fast = describeModel(data.models.fast);
-  const strong = describeModel(data.models.strong);
-  const providers = [...new Set([fast.provider, strong.provider])].join(" + ");
-  const models =
-    fast.model === strong.model ? fast.model : `${fast.model} / ${strong.model}`;
-  const embeddings =
-    data.models.embeddings === "fake"
-      ? "offline keyword vectors (fake)"
-      : data.models.embeddings;
-
-  const lines = [
-    `Fast model (copilot, screening, emails): ${data.models.fast}`,
-    `Strong model (criteria, critic, interview kits): ${data.models.strong}`,
-    `Embeddings (resume search): ${embeddings}`,
-  ];
+  const warnings = data?.models?.warnings ?? [];
+  if (warnings.length === 0) return null;
 
   return (
-    <div
-      title={lines.join("\n")}
-      aria-label={`AI models: ${lines.join(". ")}`}
-      className="hidden max-w-72 items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1 text-xs text-muted-foreground lg:flex"
-    >
-      <Cpu className="size-3.5 shrink-0" aria-hidden />
-      <span className="font-medium text-foreground">{providers}</span>
-      <span className="truncate">{models}</span>
-    </div>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Link
+            href="/evaluations"
+            className="hidden h-8 items-center gap-2 rounded-lg px-2 text-xs text-warning outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring lg:flex"
+          />
+        }
+      >
+        <TriangleAlert className="size-3.5" aria-hidden />
+        AI model problem
+      </TooltipTrigger>
+      <TooltipContent className="block space-y-1 text-left">
+        {warnings.map((w) => (
+          <p key={w}>{w}</p>
+        ))}
+      </TooltipContent>
+    </Tooltip>
   );
 }

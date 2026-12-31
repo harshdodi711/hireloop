@@ -114,6 +114,9 @@ class PipelineStatus(BaseModel):
     candidates_total: int
     candidates_scored: int
     candidates_needs_review: int
+    candidates_new: int  # uploaded but not scored yet
+    candidates_undecided: int  # scored, not on a shortlist yet
+    round: int  # 0 before the first run; later rounds score late applicants
 
 
 class EvidenceOut(BaseModel):
@@ -143,8 +146,15 @@ class NeedsReview(BaseModel):
     display_name: str
 
 
+class RankedCriterion(BaseModel):
+    name: str
+    description: str = ""
+    weight: float
+    must_have: bool = False
+
+
 class RankingOut(BaseModel):
-    criteria: list[dict[str, Any]]
+    criteria: list[RankedCriterion]
     ranking: list[RankedCandidate]
     needs_review: list[NeedsReview]
 
@@ -197,8 +207,6 @@ class CandidateDetail(BaseModel):
     chunks: list[ChunkOut]
     github: dict[str, Any] | None
     interview_questions: list[InterviewQuestionOut]
-    interview_session_id: str | None = None
-    interview_status: str | None = None
 
 
 class UsageBucket(BaseModel):

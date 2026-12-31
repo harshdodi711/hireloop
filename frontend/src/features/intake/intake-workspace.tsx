@@ -1,6 +1,5 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Bot, Check, Loader2, Lock } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,7 +16,7 @@ import { ResumeUpload } from "../jobs/resume-upload";
 import { Copilot, type ChatMsg } from "./copilot";
 import { blankRubric, fromTemplate, TABS, validate, type WizardTab } from "./rubric";
 import { SeedPanel } from "./seed-panel";
-import { Wizard, type Step } from "./wizard";
+import { REVIEW, Wizard, type Step } from "./wizard";
 
 type Phase = "seed" | "workspace" | "deployed";
 
@@ -61,7 +60,6 @@ const tabForSection = (section: string): WizardTab => TABS.find((t) => t.section
 
 export function IntakeWorkspace() {
   const router = useRouter();
-  const qc = useQueryClient();
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [hydrated, setHydrated] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -114,7 +112,8 @@ export function IntakeWorkspace() {
         rubric: res.rubric,
         messages: [...withUser, { role: "assistant", content: res.message, questions: res.questions, cost: res.cost_usd }],
         quickReplies: res.quick_replies,
-        tab: first ? 1 : d.tab,
+        // Everything is filled in, so start at the summary: one page to check, then lock.
+        tab: first ? REVIEW : d.tab,
       }));
       if (first) setChatOpen(true); // show the clarifying questions right away
       else flash(res.changed);
@@ -122,12 +121,12 @@ export function IntakeWorkspace() {
       if (base.rubric === null) {
         // The first request failed: nothing to edit yet, so go back to the start with the reason.
         setDraft(EMPTY);
-        toast.error(`Could not draft the rubric: ${(e as Error).message}`);
+        toast.error(`Could not draft the criteria: ${(e as Error).message}`);
         return;
       }
       setDraft((d) => ({
         ...d,
-        messages: [...withUser, { role: "assistant", content: `I could not update the rubric: ${(e as Error).message}`, error: true }],
+        messages: [...withUser, { role: "assistant", content: `I could not update the criteria: ${(e as Error).message}`, error: true }],
       }));
     } finally {
       setBusy(false);
@@ -135,7 +134,7 @@ export function IntakeWorkspace() {
   }
 
   const seed = (source: string, label: string) =>
-    ask("Here is what I have for this role. Draft the full rubric and ask me only what is missing.", {
+    ask("Here is what I have for this role. Draft all the criteria and ask me only what is missing.", {
       ...EMPTY,
       source,
       sourceLabel: label,
@@ -146,11 +145,12 @@ export function IntakeWorkspace() {
       ...EMPTY,
       phase: "workspace",
       rubric: fromTemplate(t.rubric),
+      tab: REVIEW,
       sourceLabel: `Cloned from: ${t.title}`,
       messages: [
         {
           role: "assistant",
-          content: `I loaded the rubric from "${t.title}" with its weights, knockouts and guardrails. Tell me what is different about this role and I will adjust it, or edit the steps directly.`,
+          content: `I loaded the criteria from "${t.title}" with its rules. Tell me what is different about this role and I will adjust it, or edit the steps directly.`,
         },
       ],
       quickReplies: ["Same role, new title", "More senior this time", "Make it fully remote"],
@@ -200,7 +200,7 @@ export function IntakeWorkspace() {
       setDeployed(res);
       setDraft((d) => ({ ...d, phase: "deployed" }));
       saveDraft(null);
-      toast.success(`Rubric ${res.version} locked`, { description: "Every resume in this job is graded against exactly this standard." });
+      toast.success(`Criteria ${res.version} locked`, { description: "Every resume in this job is scored against exactly these." });
     } catch (e) {
       toast.error("Could not deploy the job", { description: (e as Error).message });
     } finally {
@@ -248,7 +248,7 @@ export function IntakeWorkspace() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Discard this job draft?</DialogTitle>
-            <DialogDescription>The rubric and the copilot conversation will be lost. No job is created.</DialogDescription>
+            <DialogDescription>The criteria and the conversation will be lost. No job is created.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmCancel(false)}>
@@ -313,7 +313,7 @@ export function IntakeWorkspace() {
 }
 
 function FlowSteps({ current }: { current: 1 | 2 }) {
-  const steps = ["Intake & rubric", "Resumes", "Screening"];
+  const steps = ["Role and criteria", "Resumes", "Screening"];
   return (
     <ol className="flex items-center gap-2 text-xs" aria-label="Job setup progress">
       {steps.map((s, i) => {
@@ -359,7 +359,7 @@ function Deployed({ result, onStarted }: { result: DeployResult; onStarted: () =
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-4 lg:grid-cols-[1fr_20rem]">
       <section className="surface rounded-xl p-5">
-        <h2 className="text-sm font-semibold">Step 2 · Bulk resume ingestion</h2>
+        <h2 className="text-sm font-semibold">Add resumes</h2>
         <p className="mb-4 text-xs text-muted-foreground">Screening starts when the upload finishes.</p>
         <ResumeUpload jobId={result.job.id} onStarted={onStarted} />
       </section>
@@ -370,7 +370,7 @@ function Deployed({ result, onStarted }: { result: DeployResult; onStarted: () =
           </span>
           <div>
             <p className="text-sm font-semibold">{result.job.title}</p>
-            <p className="text-xs text-muted-foreground">Rubric {result.version} locked · immutable</p>
+            <p className="text-xs text-muted-foreground">Criteria {result.version} locked</p>
           </div>
         </div>
         <dl className="grid grid-cols-2 gap-2 text-center">
@@ -379,7 +379,7 @@ function Deployed({ result, onStarted }: { result: DeployResult; onStarted: () =
             <dd className="num text-lg font-semibold">{result.criteria.length - knockouts}</dd>
           </div>
           <div className="rounded-lg bg-muted/50 p-2">
-            <dt className="text-2xs text-muted-foreground">Knockouts</dt>
+            <dt className="text-2xs text-muted-foreground">Must-pass rules</dt>
             <dd className="num text-lg font-semibold">{knockouts}</dd>
           </div>
         </dl>

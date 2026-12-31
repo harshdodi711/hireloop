@@ -211,7 +211,7 @@ export function SeedPanel({
                 ) : (
                   <Sparkles data-icon="inline-start" />
                 )}
-                {busy ? "Drafting…" : "Draft the rubric"}
+                {busy ? "Drafting…" : "Draft the criteria"}
               </Button>
             </div>
           </div>
@@ -229,7 +229,7 @@ export function SeedPanel({
         <FreeOption
           icon={Copy}
           title="Copy a past job"
-          body="Reuse its weights, knockouts and guardrails"
+          body="Reuse its criteria and rules"
           onClick={() => setShowClone((v) => !v)}
           expanded={showClone}
           disabled={busy}
@@ -346,7 +346,7 @@ function CloneList({ onClone }: { onClone: (t: IntakeTemplate) => void }) {
   if (!data?.length)
     return (
       <p className="py-6 text-center text-sm text-muted-foreground">
-        No past jobs yet. Once you lock a rubric, you can copy it here.
+        No past jobs yet. Once you lock the criteria of a job, you can copy them here.
       </p>
     );
   return (
@@ -365,7 +365,7 @@ function CloneList({ onClone }: { onClone: (t: IntakeTemplate) => void }) {
                 <p className="truncate text-sm font-medium">{t.title}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {t.structured
-                    ? `${t.version ?? "v1.0"} · ${skills} skills · ${r.knockouts.filter((k) => k.enabled).length} knockouts`
+                    ? `${t.version ?? "v1.0"} · ${skills} skills · ${r.knockouts.filter((k) => k.enabled).length} must-pass rules`
                     : `${r.custom_criteria.length} criteria (older job)`}
                   {" · "}
                   {new Date(t.created_at).toLocaleDateString()}

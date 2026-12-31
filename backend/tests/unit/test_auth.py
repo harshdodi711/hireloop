@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import time
 
 import pytest
@@ -5,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.routes import auth as auth_routes
-from app.config import get_settings
+from app.config import PLACEHOLDER_SECRET, get_settings
 from app.core import auth
 
 
@@ -23,6 +25,19 @@ def test_token_roundtrip_and_tamper(enabled: None) -> None:
     assert auth.verify_token(token) == "me@x.com"
     assert auth.verify_token(token[:-2] + "00") is None
     assert auth.verify_token("garbage") is None
+
+
+@pytest.mark.parametrize("secret", [PLACEHOLDER_SECRET, ""])
+def test_nobody_can_sign_with_the_published_placeholder(
+    enabled: None, monkeypatch: pytest.MonkeyPatch, secret: str
+) -> None:
+    monkeypatch.setenv("AUTH_SECRET", secret)
+    get_settings.cache_clear()
+    token, _ = auth.issue_token("me@x.com")
+    body = token.partition(".")[0]
+    forged = hmac.new(secret.encode(), body.encode(), hashlib.sha256).hexdigest()
+    assert auth.verify_token(token) == "me@x.com"
+    assert auth.verify_token(f"{body}.{forged}") is None
 
 
 def test_expired_token_rejected(enabled: None, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,11 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
 import { AppShell } from "@/components/layout/app-shell";
+import { LoopMark } from "@/components/layout/logo";
 import { ApiError, api } from "@/lib/api/client";
 
 /**
@@ -16,7 +16,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const onLogin = pathname === "/login";
-  const me = useQuery({ queryKey: ["me"], queryFn: api.auth.me, retry: false });
+  // A candidate opens their interview from a private link: no account, and nothing of the app.
+  const invited = pathname.startsWith("/interview/");
+  const me = useQuery({ queryKey: ["me"], queryFn: api.auth.me, retry: false, enabled: !invited });
   const signedOut = me.error instanceof ApiError && me.error.status === 401;
 
   useEffect(() => {
@@ -25,6 +27,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     if (me.isSuccess && onLogin) router.replace("/");
   }, [signedOut, me.isSuccess, onLogin, router]);
 
+  if (invited) return <>{children}</>;
   // The login form shows while the session is unknown or signed out; never to a signed-in user.
   if (onLogin) return me.isSuccess || me.isPending ? <SessionCheck /> : <>{children}</>;
   if (me.isSuccess) {
@@ -48,7 +51,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 export function SessionCheck() {
   return (
     <div className="flex h-full items-center justify-center" role="status" aria-label="Checking your session">
-      <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
+      <LoopMark running className="h-10 w-16" />
     </div>
   );
 }

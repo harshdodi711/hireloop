@@ -8,6 +8,8 @@ against a Pydantic schema and records tokens.
 import hashlib
 import math
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -56,6 +58,7 @@ def get_chat_model(tier: Tier = "fast") -> BaseChatModel:
     s = get_settings()
     name = _model_name(tier)
     common: dict[str, Any] = {
+        # Newer Gemini models ignore this, so repeat runs can differ: `hireloop eval` measures it.
         "temperature": 0,
         "max_tokens": s.max_output_tokens,
         # The SDKs wait out a 429's retry-after; enough retries to ride out a per-minute limit.
@@ -67,6 +70,23 @@ def get_chat_model(tier: Tier = "fast") -> BaseChatModel:
     if s.reasoning_effort:
         common["reasoning_effort"] = s.reasoning_effort
     return init_chat_model(name, **common)
+
+
+@contextmanager
+def use_models(fast: str | None = None, strong: str | None = None) -> Iterator[None]:
+    """Run a block with other models than the configured ones, e.g. to evaluate a candidate.
+
+    It changes the whole process, so it is for one-off commands, not for request handling.
+    """
+    s = get_settings()
+    before = (s.model_fast, s.model_strong)
+    s.model_fast, s.model_strong = fast or before[0], strong or before[1]
+    get_chat_model.cache_clear()
+    try:
+        yield
+    finally:
+        s.model_fast, s.model_strong = before
+        get_chat_model.cache_clear()
 
 
 def _output_cap_field(model: BaseChatModel) -> str:

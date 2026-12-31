@@ -8,6 +8,9 @@ export interface Verdict {
   gaps: CandidateEvaluation[];
 }
 
+/** Below this a required criterion counts as missing. The backend ranks by the same line. */
+const REQUIRED_MIN = 2;
+
 const names = (list: CandidateEvaluation[]) => list.map((e) => e.criterion).join(", ");
 
 /**
@@ -21,18 +24,16 @@ export function buildVerdict(evaluations: CandidateEvaluation[], score: number |
     .filter((e) => e.score >= 4)
     .sort((a, b) => weight(b) * b.score - weight(a) * a.score)
     .slice(0, 3);
-  const gaps = evaluations
-    .filter((e) => e.score <= 1)
-    .sort((a, b) => weight(b) - weight(a))
-    .slice(0, 3);
-  const requiredGaps = gaps.filter((e) => e.must_have);
+  const heaviest = (list: CandidateEvaluation[]) => list.sort((a, b) => weight(b) - weight(a)).slice(0, 3);
+  const requiredGaps = heaviest(evaluations.filter((e) => e.must_have && e.score < REQUIRED_MIN));
+  const optionalGaps = heaviest(evaluations.filter((e) => !e.must_have && e.score <= 1));
+  const gaps = [...requiredGaps, ...optionalGaps];
 
   const parts: string[] = [];
   if (requiredGaps.length) parts.push(`Missing required: ${names(requiredGaps)}.`);
   else parts.push("Meets every required skill.");
   if (strengths.length) parts.push(`Strong on ${names(strengths)}.`);
-  const optionalGaps = gaps.filter((e) => !e.must_have);
-  if (optionalGaps.length) parts.push(`No evidence for ${names(optionalGaps)}.`);
+  if (optionalGaps.length) parts.push(`Little or no evidence for ${names(optionalGaps)}.`);
 
   const tone = requiredGaps.length ? "warning" : score !== null && score >= 3.5 ? "success" : "neutral";
   return { text: parts.join(" "), tone, strengths, gaps };

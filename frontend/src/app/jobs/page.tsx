@@ -13,7 +13,7 @@ export default function JobsPage() {
     <Page>
       <PageHeader
         title="Jobs"
-        description="Every role you are hiring for. Jobs that need your decision are listed first."
+        description="Every role you are hiring for, and how far its candidates are."
         actions={
           <Link href="/jobs/new" className={buttonVariants()}>
             <Plus data-icon="inline-start" />
@@ -21,7 +21,7 @@ export default function JobsPage() {
           </Link>
         }
       />
-      <JobsTable controls />
+      <JobsTable />
     </Page>
   );
 }

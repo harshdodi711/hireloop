@@ -11,6 +11,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+# Printed in this public repository, so it must never sign anything (`core/auth.py`).
+PLACEHOLDER_SECRET = "change-me-in-production"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=(REPO_ROOT / ".env", ".env"),
@@ -29,7 +33,7 @@ class Settings(BaseSettings):
     # Login. One recruiter account from the environment; empty AUTH_PASSWORD leaves the API open.
     auth_email: str = "recruiter@hireloop.dev"
     auth_password: SecretStr = SecretStr("")
-    auth_secret: SecretStr = SecretStr("change-me-in-production")  # signs session tokens
+    auth_secret: SecretStr = SecretStr(PLACEHOLDER_SECRET)  # signs session tokens
     auth_token_hours: int = 12
 
     # Database (SQLAlchemy URL, psycopg 3 driver)
@@ -46,7 +50,7 @@ class Settings(BaseSettings):
     # with no balance API cannot say what is left, so the app counts its own usage.
     llm_daily_token_budget: int = Field(default=0, ge=0)
     model_fast: str = "google_genai:gemini-3.5-flash-lite"  # screening: many calls, keep cheap
-    model_strong: str = "google_genai:gemini-3.5-flash"  # rubric + critic: few calls, need judgment
+    model_strong: str = "google_genai:gemini-3.8-flash"  # rubric + critic: few calls, need judgment
 
     max_output_tokens: int = 2000  # caps the length of each call's reply
     screening_concurrency: int = Field(default=4, ge=1, description="Parallel screening calls")
@@ -54,7 +58,7 @@ class Settings(BaseSettings):
     # Critic and shortlist
     critic_max_retries: int = 2  # re-screens after the critic rejects, before needs_review
     # The second, strong-model check that each quote supports its score. Off = one model call per
-    # candidate (quotes are still verified against the resume in code). Faster, a little less strict.
+    # candidate (quotes are still verified in code). Faster, a little less strict.
     critic_llm_judge: bool = True
     shortlist_size: int = 5
 
@@ -96,7 +100,9 @@ class Settings(BaseSettings):
 
     # Paths
     samples_dir: Path = REPO_ROOT / "data" / "samples"
-    eval_dir: Path = REPO_ROOT / "data" / "eval"
+    eval_dir: Path = REPO_ROOT / "data" / "eval"  # labels, queries and rubric (inputs)
+    # Results live in the package so they are deployed with the API.
+    eval_results_dir: Path = Path(__file__).resolve().parent / "evals" / "results"
 
     @field_validator("database_url")
     @classmethod
@@ -106,6 +112,13 @@ class Settings(BaseSettings):
             if url.startswith(prefix):
                 return "postgresql+psycopg://" + url[len(prefix) :]
         return url
+
+    @property
+    def embeddings_name(self) -> str:
+        """How the UI and eval reports name the embeddings: "provider:model", or "fake"."""
+        if self.embeddings_provider == "fake":
+            return "fake"
+        return f"{self.embeddings_provider}:{self.embedding_model}"
 
     @property
     def cors_origin_list(self) -> list[str]:
