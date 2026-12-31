@@ -42,7 +42,7 @@ describe("deriveJourney", () => {
     expect(steps[0].state).toBe("waiting");
     expect(next.tone).toBe("you");
     expect(next.body).toMatch(/nobody is scored until you do/i);
-    expect(next.action?.kind).toBe("approvals");
+    expect(next.action?.kind).toBe("criteria");
   });
 
   it("shows scoring progress and does not ask anything of you", () => {
@@ -61,10 +61,11 @@ describe("deriveJourney", () => {
     expect(next.action).toBeUndefined();
   });
 
-  it("marks the shortlist as needing you, then prepares AI interviews", () => {
+  it("marks the shortlist as needing you, then writes interview questions", () => {
     const shortlist = deriveJourney({ ...base, phase: "shortlist_approval", scored: 6, milestones: { rubric_approved: {}, ranked: {} } });
     expect(shortlist.steps[3].state).toBe("waiting");
     expect(shortlist.next.title).toBe("Choose who to interview");
+    expect(shortlist.next.action?.kind).toBe("shortlist");
 
     const prepping = deriveJourney({
       ...base,
@@ -73,7 +74,7 @@ describe("deriveJourney", () => {
       milestones: { rubric_approved: {}, ranked: {}, shortlist_decided: { chosen: 2 } },
     });
     expect(prepping.steps[4].state).toBe("current");
-    expect(prepping.next.title).toMatch(/preparing ai interview questions/i);
+    expect(prepping.next.title).toMatch(/writing interview questions/i);
   });
 
   it("explains a rejected shortlist and skips what never happened", () => {
@@ -84,12 +85,12 @@ describe("deriveJourney", () => {
       scored: 6,
       milestones: { rubric_approved: {}, ranked: {}, shortlist_decided: { chosen: 0 } },
     });
-    // Only the AI interview prep step never happened.
+    // Only the interview questions were never written.
     expect(steps.map((s) => s.state)).toEqual(["done", "done", "done", "done", "skipped", "done"]);
     expect(next.title).toMatch(/rejected the shortlist/i);
   });
 
-  it("reports AI interviews ready when a run completes", () => {
+  it("says who is ready to interview when a run completes", () => {
     const { steps, next } = deriveJourney({
       ...base,
       phase: "done",
@@ -103,9 +104,10 @@ describe("deriveJourney", () => {
       },
     });
     expect(steps.every((s) => s.state === "done")).toBe(true);
-    expect(next.title).toBe("AI interviews ready");
-    expect(next.body).toMatch(/2 candidates shortlisted/);
-    expect(next.body).toMatch(/ai interview agent/i);
+    expect(next.title).toBe("Ready to interview");
+    expect(next.body).toMatch(/ready for 2 candidates/);
+    expect(next.body).toMatch(/written interview with the AI/);
+    expect(next.action?.kind).toBe("interviews");
   });
 
   it("offers a retry when the run failed, and says nothing is lost", () => {

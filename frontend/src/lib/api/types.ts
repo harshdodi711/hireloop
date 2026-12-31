@@ -68,7 +68,14 @@ export interface Snapshot {
   candidates_total: number;
   candidates_scored: number;
   candidates_needs_review: number;
+  /** Uploaded, not scored yet. */
+  candidates_new: number;
+  /** Scored, not on a shortlist yet. */
+  candidates_undecided: number;
+  round: number;
   stages: Record<string, CandidateStage>;
+  /** Candidate id to how far their interview is; changes whenever it moves on. */
+  interviews: Record<string, string>;
   milestones: Record<string, Record<string, unknown>>;
   critic_retries: number;
   github_checked: number;

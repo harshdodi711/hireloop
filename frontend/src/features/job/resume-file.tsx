@@ -1,101 +1,103 @@
 "use client";
 
-import { Download, ExternalLink, FileText, Loader2, ShieldAlert } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { Download, ExternalLink, FileText, FileX2, Loader2, ShieldAlert } from "lucide-react";
+import { useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/hl/page";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api/client";
+import { cn } from "@/lib/utils";
 
-import { useNamesHidden } from "./candidate-names";
-
-/**
- * "View original PDF". The original shows the candidate's name, photo and contacts, so in a job
- * that hides names the recruiter confirms first: blind review stays a deliberate choice.
- */
-export function ResumeFileButton({
-  jobId,
-  candidateId,
-  filename,
-  hasFile,
-}: {
+export interface ResumeRef {
   jobId: string;
   candidateId: string;
-  filename: string | null;
-  hasFile: boolean;
-}) {
-  const hidden = useNamesHidden();
-  const [confirming, setConfirming] = useState(false);
+  /** How the candidate is shown on screen: their name, or "Candidate 03". */
+  label: string;
+  /** The job hides names, and the PDF shows them, so ask before opening it. */
+  hidden: boolean;
+}
+
+/** Opens a candidate's original PDF on top of the page you are on. */
+export function ResumeButton({ className, ...resume }: ResumeRef & { className?: string }) {
   const [open, setOpen] = useState(false);
-
-  if (!hasFile) {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title="Uploaded before original files were kept. Upload it again to store it.">
-        <FileText className="size-3.5" aria-hidden />
-        Original PDF not stored
-      </span>
-    );
-  }
-
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => (hidden ? setConfirming(true) : setOpen(true))}>
+      <Button variant="outline" className={className} onClick={() => setOpen(true)}>
         <FileText data-icon="inline-start" />
-        View original PDF
+        Resume
       </Button>
-
-      <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShieldAlert className="size-4 text-warning" aria-hidden />
-              Reveal this candidate?
-            </DialogTitle>
-            <DialogDescription>
-              This job hides names for blind review. The original PDF shows the candidate&apos;s name, contacts and possibly a photo.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirming(false)}>
-              Keep it blind
-            </Button>
-            <Button
-              onClick={() => {
-                setConfirming(false);
-                setOpen(true);
-              }}
-            >
-              Show the PDF
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {open && <Viewer jobId={jobId} candidateId={candidateId} filename={filename} onClose={() => setOpen(false)} />}
+      <ResumeDialog resume={open ? resume : null} onClose={() => setOpen(false)} />
     </>
   );
 }
 
-function Viewer({
-  jobId,
-  candidateId,
-  filename,
-  onClose,
-}: {
-  jobId: string;
-  candidateId: string;
-  filename: string | null;
-  onClose: () => void;
-}) {
-  const [url, setUrl] = useState<string | null>(null);
-  const close = useRef(onClose);
-  useEffect(() => {
-    close.current = onClose;
-  });
+/** For lists: one dialog for the whole table, showing whichever resume was asked for. */
+export function ResumeDialog({ resume, onClose }: { resume: ResumeRef | null; onClose: () => void }) {
+  return (
+    <Dialog open={!!resume} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="flex h-[92dvh] max-w-[min(60rem,calc(100vw-1.5rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(60rem,calc(100vw-1.5rem))]">
+        <DialogTitle className="sr-only">Resume of {resume?.label}</DialogTitle>
+        {resume && <ResumePdf key={resume.candidateId} {...resume} className="flex-1" barClassName="pr-12" />}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-  // The API needs the session token, so the file is fetched here and shown from a blob URL.
+/** The original PDF as the candidate sent it, with a bar to open or save it. */
+export function ResumePdf({ jobId, candidateId, label, hidden, className, barClassName }: ResumeRef & { className?: string; barClassName?: string }) {
+  const [revealed, setRevealed] = useState(false);
+  const covered = hidden && !revealed;
+  const { url, error } = useResumePdf(jobId, candidateId, !covered);
+  const link = cn(buttonVariants({ variant: "ghost", size: "sm" }));
+
+  return (
+    <div className={cn("flex min-h-0 flex-col", className)}>
+      <div className={cn("flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4", barClassName)}>
+        <p className="truncate text-sm font-medium">{label}</p>
+        {url && (
+          <div className="flex shrink-0 gap-1">
+            <a href={url} target="_blank" rel="noopener noreferrer" className={link}>
+              <ExternalLink data-icon="inline-start" />
+              New tab
+            </a>
+            <a href={url} download={`${label}.pdf`} className={link}>
+              <Download data-icon="inline-start" />
+              Download
+            </a>
+          </div>
+        )}
+      </div>
+      <div className="flex min-h-0 flex-1 items-center justify-center bg-muted/40">
+        {covered ? (
+          <EmptyState
+            className="border-0"
+            icon={<ShieldAlert />}
+            title="This shows who they are"
+            description="Names are hidden in this job. The original PDF has the candidate's name, contacts and maybe a photo."
+            action={<Button onClick={() => setRevealed(true)}>Show the resume</Button>}
+          />
+        ) : error ? (
+          <EmptyState className="border-0" icon={<FileX2 />} title="Could not open the PDF" description={error} />
+        ) : url ? (
+          <iframe src={url} title={`Resume of ${label}`} className="size-full" />
+        ) : (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+            Opening the resume…
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The API needs the session token, so the file is fetched here and shown from a blob URL. */
+function useResumePdf(jobId: string, candidateId: string, enabled: boolean) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let objectUrl: string | null = null;
     let cancelled = false;
     api.jobs
@@ -105,47 +107,13 @@ function Viewer({
         objectUrl = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));
         setUrl(objectUrl);
       })
-      .catch((e: Error) => {
-        if (cancelled) return;
-        toast.error("Could not open the PDF", { description: e.message });
-        close.current();
-      });
+      .catch((e: Error) => !cancelled && setError(e.message));
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setUrl(null);
+      setError(null);
     };
-  }, [jobId, candidateId]);
-
-  const name = filename ?? "resume.pdf";
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex h-[90dvh] max-w-[min(64rem,calc(100vw-2rem))] flex-col gap-3 p-3 sm:max-w-[min(64rem,calc(100vw-2rem))] sm:p-4">
-        <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0 pr-8">
-          <DialogTitle className="truncate text-sm">{name}</DialogTitle>
-          {url && (
-            <div className="flex shrink-0 gap-2">
-              <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                <ExternalLink className="size-3.5" aria-hidden />
-                New tab
-              </a>
-              <a href={url} download={name} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                <Download className="size-3.5" aria-hidden />
-                Download
-              </a>
-            </div>
-          )}
-        </DialogHeader>
-        <div className="min-h-0 flex-1 overflow-hidden rounded-lg border bg-muted/30">
-          {url ? (
-            <iframe src={url} title={`Resume: ${name}`} className="size-full" />
-          ) : (
-            <div className="flex size-full items-center justify-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-              Loading the PDF…
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+  }, [jobId, candidateId, enabled]);
+  return { url, error };
 }

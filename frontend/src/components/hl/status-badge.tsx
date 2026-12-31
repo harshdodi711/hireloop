@@ -2,10 +2,11 @@ import type { CandidateStage, JobStatus } from "@/lib/api/client";
 import { matchLabel, STAGE_LABEL } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
-export type Tone = "neutral" | "ai" | "warning" | "success" | "danger";
+export type Tone = "neutral" | "primary" | "ai" | "warning" | "success" | "danger";
 
 const TONE: Record<Tone, { chip: string; dot: string }> = {
   neutral: { chip: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
+  primary: { chip: "bg-accent text-accent-foreground", dot: "bg-primary" },
   ai: { chip: "bg-ai-soft text-ai", dot: "bg-ai" },
   warning: { chip: "bg-warning-soft text-warning", dot: "bg-warning" },
   success: { chip: "bg-success-soft text-success", dot: "bg-success" },
@@ -57,7 +58,7 @@ export function JobStatusBadge({ status }: { status: JobStatus }) {
 
 const STAGE_TONE: Record<CandidateStage, Tone> = {
   new: "neutral",
-  screening: "ai",
+  screening: "primary",
   needs_review: "warning",
   shortlisted: "success",
   interview: "success",
@@ -71,5 +72,5 @@ export function StageBadge({ stage }: { stage: CandidateStage }) {
 /** "Strong match" and friends: the score as a word. */
 export function MatchChip({ score }: { score: number }) {
   const m = matchLabel(score);
-  return <Chip tone={m.tone === "ai" ? "ai" : m.tone}>{m.label}</Chip>;
+  return <Chip tone={m.tone}>{m.label}</Chip>;
 }

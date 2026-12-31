@@ -1,9 +1,10 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { toast } from "sonner";
 
-import { api, type DecisionBody, type Job } from "./client";
+import { api, type ActivityFilter, type DecisionBody, type Job } from "./client";
 
 export const keys = {
   jobs: ["jobs"] as const,
@@ -25,6 +26,9 @@ export function jobKeys(id: string) {
     keys.approvals(id),
     keys.jobs,
     ["overview"],
+    ["pool"],
+    ["interviews"],
+    ["activity"],
     ["usage", id],
     ["candidate", id],
   ];
@@ -58,7 +62,27 @@ export const usePipeline = (id: string) =>
 export const useUsage = (id: string) =>
   useQuery({ queryKey: ["usage", id], queryFn: () => api.jobs.usage(id), refetchInterval: 10000 });
 
-export const useLatestEval = () => useQuery({ queryKey: ["eval-latest"], queryFn: api.evals.latest });
+/** Saved evaluation reports, and whether one describes the models in use now. */
+export const useEvalBoard = () => useQuery({ queryKey: ["evals"], queryFn: api.evals.board });
+
+/** Every candidate across all jobs. */
+export const usePool = () => useQuery({ queryKey: ["pool"], queryFn: api.candidates, refetchInterval: 10000 });
+
+export const useInterviews = () =>
+  useQuery({ queryKey: ["interviews"], queryFn: api.interviews, refetchInterval: 10000 });
+
+export const useUsageReport = (days: number) =>
+  useQuery({ queryKey: ["usage-report", days], queryFn: () => api.usage(days), placeholderData: keepPreviousData });
+
+/** The audit log, newest first. `limit` is the page size. */
+export const useActivity = (filter: ActivityFilter = {}, limit = 50) =>
+  useInfiniteQuery({
+    queryKey: ["activity", filter, limit],
+    queryFn: ({ pageParam }) => api.activity({ ...filter, limit, cursor: pageParam }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.next_cursor,
+    placeholderData: keepPreviousData,
+  });
 
 export const useApprovals = (id: string) =>
   useQuery({ queryKey: keys.approvals(id), queryFn: () => api.pipeline.approvals(id) });
@@ -73,6 +97,58 @@ export const useCandidateDetail = (id: string, candidateId: string | null) =>
     queryFn: () => api.jobs.candidate(id, candidateId as string),
     enabled: candidateId !== null,
   });
+
+/**
+ * Load a job (and one candidate) before it is opened, e.g. when the pointer reaches its row. The
+ * next page then has its data at once: no skeleton, and the score can travel across.
+ */
+export function useWarm() {
+  const qc = useQueryClient();
+  return useCallback(
+    (jobId: string, candidateId?: string) => {
+      const load = (queryKey: readonly unknown[], queryFn: () => Promise<unknown>) =>
+        void qc.prefetchQuery({ queryKey, queryFn, staleTime: 15_000 });
+      load(keys.job(jobId), () => api.jobs.get(jobId));
+      load(keys.candidates(jobId), () => api.jobs.candidates(jobId));
+      load(keys.pipeline(jobId), () => api.pipeline.status(jobId));
+      load(keys.ranking(jobId), () => api.pipeline.ranking(jobId));
+      if (candidateId) load(keys.candidate(jobId, candidateId), () => api.jobs.candidate(jobId, candidateId));
+    },
+    [qc],
+  );
+}
+
+/** The key sits under the candidate's, so live updates refresh both. */
+const interviewKey = (id: string, candidateId: string) => [...keys.candidate(id, candidateId), "interview"] as const;
+
+export const useInterview = (id: string, candidateId: string) =>
+  useQuery({
+    queryKey: interviewKey(id, candidateId),
+    queryFn: () => api.interview.get(id, candidateId),
+    // Outside the job's own pages there are no live updates.
+    refetchInterval: (q) => (q.state.data && !q.state.data.report && !q.state.data.report_error ? 5000 : false),
+  });
+
+export function useInterviewLink(id: string, candidateId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.interview.createLink(id, candidateId),
+    onSuccess: (interview) => {
+      qc.setQueryData(interviewKey(id, candidateId), interview);
+      qc.invalidateQueries({ queryKey: ["interviews"] });
+    },
+    onError: (e: Error) => toast.error("Could not make the link", { description: e.message }),
+  });
+}
+
+export function useRetryReport(id: string, candidateId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.interview.retryReport(id, candidateId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: interviewKey(id, candidateId) }),
+    onError: (e: Error) => toast.error("Could not write the report", { description: e.message }),
+  });
+}
 
 /** Per-job display settings (e.g. hide names). Updates the cached job at once. */
 export function useJobSettings(id: string) {
@@ -98,6 +174,43 @@ export function useStartPipeline(id: string) {
     mutationFn: () => api.pipeline.start(id),
     onSuccess: () => jobKeys(id).forEach((k) => qc.invalidateQueries({ queryKey: k })),
     onError: (e: Error) => toast.error("Could not start the pipeline", { description: e.message }),
+  });
+}
+
+/** Score people who applied late, or reopen the shortlist of a finished job. */
+export function useNextRound(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.pipeline.nextRound(id),
+    onSuccess: () => jobKeys(id).forEach((k) => qc.invalidateQueries({ queryKey: k })),
+    onError: (e: Error) => toast.error("Could not start a new round", { description: e.message }),
+  });
+}
+
+/** Lists that show a job or a person, but not the page of the thing itself: it is gone. */
+const LISTS = [keys.jobs, ["overview"], ["pool"], ["interviews"], ["activity"]];
+
+export function useDeleteJob(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.jobs.remove(id),
+    onSuccess: () => {
+      LISTS.forEach((k) => qc.invalidateQueries({ queryKey: k }));
+      toast.success("Job deleted");
+    },
+    onError: (e: Error) => toast.error("Could not delete this job", { description: e.message }),
+  });
+}
+
+export function useDeleteCandidate(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (candidateId: string) => api.jobs.removeCandidate(id, candidateId),
+    onSuccess: () => {
+      [...LISTS, keys.candidates(id), keys.ranking(id), keys.pipeline(id), keys.approvals(id)].forEach((k) => qc.invalidateQueries({ queryKey: k }));
+      toast.success("Candidate deleted");
+    },
+    onError: (e: Error) => toast.error("Could not delete this candidate", { description: e.message }),
   });
 }
 

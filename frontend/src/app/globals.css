@@ -6,20 +6,22 @@
 
 /*
  * HireLoop design tokens. Every colour, radius and font in the app comes from here.
- * Rules: warm neutral surfaces, ONE accent (indigo), status colours only for status,
- * 1px borders instead of shadows, small radii.
  *
  * Meaning of colour:
- *   accent / "ai"  -> something the AI produced or proposes (a human has not decided yet)
- *   success        -> done, or a human decision that was made
- *   warning        -> needs attention (a gap, a retry, an override)
- *   destructive    -> failed or rejected
+ *   primary (petrol)  -> what you can act on, and how much of something there is (score steps)
+ *   ai (violet)       -> something the AI produced or proposes; nobody has decided on it yet
+ *   success           -> done, or a decision a person made
+ *   warning           -> needs attention
+ *   destructive       -> failed or rejected
+ *
+ * Scores use one hue in five steps, --score-1 (low) to --score-5 (high). The steps are checked
+ * for contrast and even spacing in both themes; change them together.
  */
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-heading: var(--font-funnel);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -49,6 +51,17 @@
   --color-ai-border: var(--ai-border);
   --color-highlight: var(--highlight);
 
+  --color-score-1: var(--score-1);
+  --color-score-2: var(--score-2);
+  --color-score-3: var(--score-3);
+  --color-score-4: var(--score-4);
+  --color-score-5: var(--score-5);
+  --color-score-ink-1: var(--score-ink-1);
+  --color-score-ink-2: var(--score-ink-2);
+  --color-score-ink-3: var(--score-ink-3);
+  --color-score-ink-4: var(--score-ink-4);
+  --color-score-ink-5: var(--score-ink-5);
+
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -69,7 +82,7 @@
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
 
-  /* A brief periwinkle ring on whatever the intake copilot just changed. */
+  /* A brief violet ring on whatever the intake copilot just changed. */
   --animate-ai-flash: ai-flash 1.6s ease-out 2;
 
   @keyframes ai-flash {
@@ -83,97 +96,102 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --shadow-card: 0 1px 2px oklch(0.2 0.02 277 / 0.05), inset 0 1px 0 oklch(1 0 0 / 0.9);
-  --aurora-1: oklch(0.87 0.1 295 / 0.55);
-  --aurora-2: oklch(0.91 0.07 250 / 0.5);
-  --aurora-3: oklch(0.93 0.06 340 / 0.38);
-  --dot: oklch(0.55 0.04 285 / 0.2);
-
-  --background: oklch(0.982 0.002 285);
-  --foreground: oklch(0.21 0.015 270);
+  --radius: 0.5rem;
+  --shadow-card: 0 1px 2px oklch(0.24 0.02 235 / 0.05);
+  --background: oklch(0.975 0.004 220);
+  --foreground: oklch(0.24 0.02 235);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.015 270);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.015 270);
-
-  --primary: oklch(0.52 0.23 285);
-  --primary-foreground: oklch(0.99 0.004 285);
-  --secondary: oklch(0.96 0.003 285);
-  --secondary-foreground: oklch(0.28 0.015 270);
-  --muted: oklch(0.966 0.003 285);
-  --muted-foreground: oklch(0.5 0.015 270);
-  --accent: oklch(0.955 0.02 277);
-  --accent-foreground: oklch(0.36 0.15 277);
-  --destructive: oklch(0.55 0.21 27);
-
-  --border: oklch(0.915 0.004 285);
-  --input: oklch(0.9 0.005 285);
-  --ring: oklch(0.6 0.15 277);
-
-  --success: oklch(0.5 0.13 155);
+  --primary: oklch(0.47 0.1 228);
+  --primary-foreground: oklch(0.99 0.004 220);
+  --secondary: oklch(0.95 0.006 225);
+  --secondary-foreground: oklch(0.3 0.02 235);
+  --muted: oklch(0.955 0.005 225);
+  --muted-foreground: oklch(0.49 0.02 232);
+  --accent: oklch(0.945 0.018 222);
+  --accent-foreground: oklch(0.36 0.08 230);
+  --destructive: oklch(0.54 0.19 27);
+  --border: oklch(0.905 0.008 225);
+  --input: oklch(0.87 0.01 225);
+  --ring: oklch(0.58 0.105 226);
+  --success: oklch(0.5 0.12 155);
   --success-soft: oklch(0.96 0.03 155);
-  --warning: oklch(0.52 0.13 65);
-  --warning-soft: oklch(0.965 0.045 90);
-  --ai: oklch(0.49 0.2 277);
-  --ai-soft: oklch(0.965 0.018 277);
-  --ai-border: oklch(0.84 0.07 277);
+  --warning: oklch(0.53 0.12 65);
+  --warning-soft: oklch(0.965 0.04 85);
+  --ai: oklch(0.5 0.17 300);
+  --ai-soft: oklch(0.968 0.017 300);
+  --ai-border: oklch(0.86 0.06 300);
   --highlight: oklch(0.93 0.09 95);
+  --sidebar: oklch(0.96 0.006 222);
+  --sidebar-foreground: oklch(0.3 0.02 235);
+  --card-foreground: oklch(0.24 0.02 235);
+  --popover-foreground: oklch(0.24 0.02 235);
+  --sidebar-primary: oklch(0.47 0.1 228);
+  --sidebar-primary-foreground: oklch(0.99 0.004 220);
+  --sidebar-accent: oklch(0.945 0.018 222);
+  --sidebar-accent-foreground: oklch(0.36 0.08 230);
+  --sidebar-border: oklch(0.905 0.008 225);
+  --sidebar-ring: oklch(0.58 0.105 226);
 
-  --sidebar: oklch(0.99 0.002 285);
-  --sidebar-foreground: oklch(0.28 0.015 270);
-  --sidebar-primary: oklch(0.49 0.2 277);
-  --sidebar-primary-foreground: oklch(0.99 0.004 277);
-  --sidebar-accent: oklch(0.945 0.012 277);
-  --sidebar-accent-foreground: oklch(0.36 0.15 277);
-  --sidebar-border: oklch(0.915 0.004 285);
-  --sidebar-ring: oklch(0.6 0.15 277);
+  --score-1: #74b8d0;
+  --score-2: #4ba0be;
+  --score-3: #117b9d;
+  --score-4: #006587;
+  --score-5: #00445f;
+  --score-ink-1: #10242c;
+  --score-ink-2: #10242c;
+  --score-ink-3: #ffffff;
+  --score-ink-4: #ffffff;
+  --score-ink-5: #ffffff;
 }
 
 .dark {
-  --aurora-1: oklch(0.36 0.15 295 / 0.5);
-  --aurora-2: oklch(0.32 0.1 255 / 0.38);
-  --aurora-3: oklch(0.3 0.1 340 / 0.26);
-  --dot: oklch(0.85 0.02 285 / 0.12);
-
-  --background: oklch(0.15 0.004 285);
-  --foreground: oklch(0.95 0.005 95);
-  --card: oklch(0.185 0.005 285);
-  --card-foreground: oklch(0.95 0.005 95);
-  --popover: oklch(0.21 0.006 285);
-  --popover-foreground: oklch(0.95 0.005 95);
-
-  --primary: oklch(0.7 0.15 277);
-  --primary-foreground: oklch(0.18 0.03 277);
-  --secondary: oklch(0.25 0.006 285);
-  --secondary-foreground: oklch(0.93 0.005 95);
-  --muted: oklch(0.23 0.006 285);
-  --muted-foreground: oklch(0.7 0.015 270);
-  --accent: oklch(0.29 0.04 277);
-  --accent-foreground: oklch(0.88 0.06 277);
-  --destructive: oklch(0.68 0.19 25);
-
-  --border: oklch(0.27 0.006 285);
-  --input: oklch(0.3 0.007 285);
-  --ring: oklch(0.6 0.13 277);
-
-  --success: oklch(0.74 0.14 155);
-  --success-soft: oklch(0.26 0.04 155);
-  --warning: oklch(0.8 0.12 80);
-  --warning-soft: oklch(0.28 0.04 80);
-  --ai: oklch(0.74 0.13 277);
-  --ai-soft: oklch(0.255 0.04 277);
-  --ai-border: oklch(0.42 0.09 277);
+  --shadow-card: none;
+  --background: oklch(0.185 0.012 235);
+  --foreground: oklch(0.95 0.006 220);
+  --card: oklch(0.222 0.014 235);
+  --popover: oklch(0.25 0.016 235);
+  --primary: oklch(0.76 0.1 220);
+  --primary-foreground: oklch(0.2 0.03 235);
+  --secondary: oklch(0.28 0.016 235);
+  --secondary-foreground: oklch(0.93 0.006 220);
+  --muted: oklch(0.265 0.015 235);
+  --muted-foreground: oklch(0.72 0.018 228);
+  --accent: oklch(0.31 0.035 228);
+  --accent-foreground: oklch(0.9 0.045 220);
+  --destructive: oklch(0.7 0.17 25);
+  --border: oklch(0.31 0.016 235);
+  --input: oklch(0.36 0.018 235);
+  --ring: oklch(0.62 0.1 224);
+  --success: oklch(0.76 0.13 158);
+  --success-soft: oklch(0.29 0.04 158);
+  --warning: oklch(0.82 0.12 80);
+  --warning-soft: oklch(0.31 0.045 78);
+  --ai: oklch(0.76 0.13 300);
+  --ai-soft: oklch(0.29 0.045 300);
+  --ai-border: oklch(0.43 0.085 300);
   --highlight: oklch(0.42 0.08 95);
+  --sidebar: oklch(0.165 0.012 235);
+  --sidebar-foreground: oklch(0.92 0.006 220);
+  --card-foreground: oklch(0.95 0.006 220);
+  --popover-foreground: oklch(0.95 0.006 220);
+  --sidebar-primary: oklch(0.76 0.1 220);
+  --sidebar-primary-foreground: oklch(0.2 0.03 235);
+  --sidebar-accent: oklch(0.31 0.035 228);
+  --sidebar-accent-foreground: oklch(0.9 0.045 220);
+  --sidebar-border: oklch(0.31 0.016 235);
+  --sidebar-ring: oklch(0.62 0.1 224);
 
-  --sidebar: oklch(0.17 0.005 285);
-  --sidebar-foreground: oklch(0.93 0.005 95);
-  --sidebar-primary: oklch(0.7 0.15 277);
-  --sidebar-primary-foreground: oklch(0.18 0.03 277);
-  --sidebar-accent: oklch(0.27 0.03 277);
-  --sidebar-accent-foreground: oklch(0.88 0.06 277);
-  --sidebar-border: oklch(0.27 0.006 285);
-  --sidebar-ring: oklch(0.6 0.13 277);
+  --score-1: #27576d;
+  --score-2: #2a7391;
+  --score-3: #2f90b2;
+  --score-4: #45adcd;
+  --score-5: #7cd3eb;
+  --score-ink-1: #ffffff;
+  --score-ink-2: #ffffff;
+  --score-ink-3: #0b1418;
+  --score-ink-4: #0b1418;
+  --score-ink-5: #0b1418;
 }
 
 @layer base {
@@ -221,37 +239,211 @@
 
   /* Numbers line up in tables and score bars. */
   .num {
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
   }
 }
 
-/* Raised surface used for the main cards: a hairline border plus a soft violet-tinted shadow. */
+/* The one raised surface: a hairline border, almost no shadow. */
 @utility surface {
   background-color: var(--card);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
+}
 
-  &:is(.dark *) {
-    box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.04);
+/* Section label above a group: small, quiet, sentence case. */
+@utility overline-label {
+  font-size: var(--text-2xs);
+  line-height: 1rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }
 
-/* Soft colour wash behind the page. It fades to nothing well above the content. */
-@utility canvas-aurora {
-  background-image:
-    radial-gradient(42rem 24rem at 88% -6%, var(--aurora-1), transparent 70%),
-    radial-gradient(36rem 22rem at 38% -14%, var(--aurora-2), transparent 70%),
-    radial-gradient(30rem 18rem at 2% 4%, var(--aurora-3), transparent 70%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
+/* ---------- Page transitions (React <ViewTransition>, see components/hl/motion.tsx) ----------
+   page          -> another place: a soft lift
+   nav-forward   -> one level deeper, or the next item: content moves left
+   nav-back      -> back out, or the previous item: content moves right
+   morph         -> the same thing in a new place: it travels there */
+:root {
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Fine dot grid that fades out toward the edges and the bottom. */
-@utility canvas-dots {
-  background-image: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 0);
-  background-size: 22px 22px;
-  mask-image: radial-gradient(ellipse 70% 100% at 70% 0%, #000 0%, transparent 75%);
+/* Clicks during a transition reach the new page. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(app-sidebar),
+::view-transition-group(app-topbar) {
+  animation: none;
+  z-index: 50;
+}
+::view-transition-old(app-sidebar),
+::view-transition-old(app-topbar) {
+  display: none;
+}
+::view-transition-new(app-sidebar),
+::view-transition-new(app-topbar) {
+  animation: none;
+}
+
+::view-transition-group(.morph) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-out-quint);
+  z-index: 40;
+}
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+
+::view-transition-old(.page) {
+  animation: 110ms ease-in both vt-fade reverse;
+}
+::view-transition-new(.page) {
+  animation:
+    240ms ease-out 60ms both vt-fade,
+    420ms var(--ease-out-quint) 60ms both vt-rise;
+}
+::view-transition-old(.nav-forward) {
+  --vt-x: -48px;
+  animation:
+    120ms ease-in both vt-fade reverse,
+    260ms ease-in both vt-slide reverse;
+}
+::view-transition-new(.nav-forward) {
+  --vt-x: 48px;
+  animation:
+    220ms ease-out 80ms both vt-fade,
+    420ms var(--ease-out-quint) 60ms both vt-slide;
+}
+::view-transition-old(.nav-back) {
+  --vt-x: 48px;
+  animation:
+    120ms ease-in both vt-fade reverse,
+    260ms ease-in both vt-slide reverse;
+}
+::view-transition-new(.nav-back) {
+  --vt-x: -48px;
+  animation:
+    220ms ease-out 80ms both vt-fade,
+    420ms var(--ease-out-quint) 60ms both vt-slide;
+}
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-rise {
+  from {
+    transform: translateY(14px);
+  }
+}
+@keyframes vt-slide {
+  from {
+    transform: translateX(var(--vt-x));
+  }
+}
+
+/* Switching theme: the new theme opens as a circle from the button (theme-toggle.tsx). */
+html[data-theme-switch] * {
+  view-transition-name: none !important;
+}
+html[data-theme-switch]::view-transition-old(root) {
+  display: block;
+  animation: none;
+  z-index: 0;
+}
+html[data-theme-switch]::view-transition-new(root) {
+  animation: vt-circle 520ms var(--ease-out-quint) both;
+  z-index: 1;
+}
+@keyframes vt-circle {
+  from {
+    clip-path: circle(0 at var(--switch-x) var(--switch-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--switch-x) var(--switch-y));
+  }
+}
+
+/* ---------- Small motion used across the app ---------- */
+
+/* Loading: a light sweep in the direction content arrives. */
+@utility shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--muted);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--foreground) 7%, transparent), transparent);
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* The AI is working on this step: the connector flows toward the next one. */
+@utility flow-line {
+  background-image: linear-gradient(90deg, var(--ai) 50%, transparent 0);
+  background-size: 10px 100%;
+  animation: flow-line 0.6s linear infinite;
+}
+@keyframes flow-line {
+  to {
+    background-position-x: 10px;
+  }
+}
+
+/* Score cells appear in a wave from the top left. */
+@utility cell-in {
+  animation: cell-in 0.4s var(--ease-out-quint) both;
+}
+@keyframes cell-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* The logo as a loader: a stroke that keeps going round the loop. */
+@keyframes loop-run {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 /* Respect the OS setting: no motion for people who ask for none. */
@@ -262,5 +454,24 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+/* Interview kits and candidate pages print as plain documents. */
+@media print {
+  [data-print="hide"] {
+    display: none !important;
+  }
+  html,
+  body,
+  main {
+    height: auto !important;
+    overflow: visible !important;
   }
 }

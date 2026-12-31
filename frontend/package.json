@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "gen:api": "uv run --project ../backend python ../backend/scripts/dump_openapi.py openapi.json && openapi-typescript openapi.json -o src/lib/api/schema.d.ts"
   },

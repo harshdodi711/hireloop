@@ -24,7 +24,7 @@ const INTRO: Record<Step, string> = {
   2: "Pass or fail rules. A candidate who fails one is not scored.",
   3: "How the score is built: category weights, skills and your own criteria.",
   4: "What to watch for, and how the shortlist is cut.",
-  5: "Check everything once. Locking creates v1.0, and every resume in this job is graded against exactly this.",
+  5: "Check this once, and change anything that is wrong. Every resume in this job is scored against exactly this.",
 };
 
 export function Wizard({
@@ -64,7 +64,7 @@ export function Wizard({
     <div className="surface flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl">
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <nav
-          aria-label="Rubric steps"
+          aria-label="Criteria steps"
           className="flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b p-2 md:w-60 md:flex-col md:overflow-visible md:border-r md:border-b-0 md:p-3"
         >
           {TABS.map((t) => (
@@ -125,7 +125,7 @@ export function Wizard({
               title="Accept every remaining AI suggestion as is"
             >
               <CheckCheck className="size-3.5" aria-hidden />
-              Accept all {suggestedLeft} suggestions
+              {suggestedLeft === 1 ? "Accept 1 suggestion" : `Accept all ${suggestedLeft} suggestions`}
             </button>
           )}
         </div>
@@ -144,7 +144,7 @@ export function Wizard({
           ) : (
             <Button onClick={onDeploy} disabled={deploying} title={ready ? undefined : "Fix the issues marked in red first"}>
               {deploying ? <Loader2 className="animate-spin" data-icon="inline-start" /> : ready ? <Rocket data-icon="inline-start" /> : <Lock data-icon="inline-start" />}
-              {deploying ? "Locking…" : "Lock rubric & add resumes"}
+              {deploying ? "Locking…" : "Lock criteria and add resumes"}
             </Button>
           )}
         </div>

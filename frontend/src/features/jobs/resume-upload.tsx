@@ -9,12 +9,24 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
 import { jobKeys } from "@/lib/api/hooks";
+import { plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
-/** Step 2: bulk resume ingestion, then start screening against the locked rubric. */
-export function ResumeUpload({ jobId, onStarted }: { jobId: string; onStarted?: () => void }) {
+/**
+ * What happens once the files are in: start the first run, score only the new people, or nothing
+ * yet (a run is busy, or the criteria are still waiting for approval).
+ */
+export type AfterUpload = "start" | "round" | "wait";
+
+const ACTION: Record<AfterUpload, { button: string; busy: string; done: string }> = {
+  start: { button: "and start screening", busy: "Starting screening…", done: "Screening started." },
+  round: { button: "and score them", busy: "Starting…", done: "They are being scored on the same criteria." },
+  wait: { button: "to this job", busy: "Saving…", done: "They are scored after the current step finishes." },
+};
+
+export function ResumeUpload({ jobId, then = "start", onStarted }: { jobId: string; then?: AfterUpload; onStarted?: () => void }) {
   const qc = useQueryClient();
   const [files, setFiles] = useState<File[]>([]);
   const [rejected, setRejected] = useState<string[]>([]);
@@ -46,13 +58,16 @@ export function ResumeUpload({ jobId, onStarted }: { jobId: string; onStarted?: 
           description: result.errors.map((x) => `${x.filename}: ${x.error}`).join("\n"),
         });
       }
-      if (result.ingested.length === 0) {
-        setPhase("idle");
+      const added = result.ingested.filter((r) => r.created).length;
+      if (added === 0 && then !== "start") {
+        if (result.ingested.length > 0) toast.info("Nothing to add", { description: "These resumes are already in this job." });
         return;
       }
+      if (result.ingested.length === 0) return;
       setPhase("starting");
-      await api.pipeline.start(jobId);
-      toast.success(`${result.ingested.length} resume${result.ingested.length === 1 ? "" : "s"} added. Screening started.`);
+      if (then === "start") await api.pipeline.start(jobId);
+      if (then === "round") await api.pipeline.nextRound(jobId);
+      toast.success(`${plural(result.ingested.length, "resume")} added. ${ACTION[then].done}`);
       jobKeys(jobId).forEach((k) => qc.invalidateQueries({ queryKey: k }));
       setFiles([]);
       onStarted?.();
@@ -127,7 +142,7 @@ export function ResumeUpload({ jobId, onStarted }: { jobId: string; onStarted?: 
       <div className="flex justify-end">
         <Button onClick={submit} disabled={busy || files.length === 0}>
           {busy ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Play data-icon="inline-start" />}
-          {phase === "uploading" ? `Uploading ${files.length}…` : phase === "starting" ? "Starting screening…" : files.length ? `Upload ${files.length} & start screening` : "Upload & start screening"}
+          {phase === "uploading" ? `Uploading ${files.length}…` : phase === "starting" ? ACTION[then].busy : `Add ${files.length || ""} ${ACTION[then].button}`.replace("  ", " ")}
         </Button>
       </div>
     </div>

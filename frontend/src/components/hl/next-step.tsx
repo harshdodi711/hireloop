@@ -54,10 +54,9 @@ export function NextStep({
   body: string;
   action?: ReactNode;
 }) {
-  const loud = tone === "you" || tone === "failed";
   return (
     <section
-      className={cn("rounded-lg border px-3.5 py-2.5 transition-colors", STYLE[tone], loud && "py-3")}
+      className={cn("rounded-lg border px-4 py-3 transition-colors", STYLE[tone])}
       aria-live="polite"
     >
       <AnimatePresence mode="wait" initial={false}>
@@ -71,11 +70,11 @@ export function NextStep({
         >
           <ToneIcon tone={tone} />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm leading-snug" title={`${title}. ${body}`}>
-              <span className="font-semibold">{title}</span>
+            <p className="text-sm leading-snug font-semibold">
+              {title}
               <span className="sr-only"> ({KICKER[tone]})</span>
-              <span className="hidden text-muted-foreground sm:inline"> · {body}</span>
             </p>
+            <p className="mt-0.5 hidden text-sm leading-snug text-muted-foreground sm:block">{body}</p>
           </div>
           {action && <div className="shrink-0">{action}</div>}
         </motion.div>

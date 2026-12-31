@@ -63,11 +63,10 @@ export function useNamesHidden() {
 export function useCandidateLabel() {
   const { order, names, blind } = useContext(Ctx);
   return (id: string, opts?: { reveal?: boolean; fallbackName?: string }) => {
-    const name =
-      names[id] ??
-      (opts?.fallbackName ? cleanName(opts.fallbackName) : "Unknown");
-    if (opts?.reveal || !blind) return name;
     const index = order.indexOf(id);
-    return `Candidate ${String(index >= 0 ? index + 1 : 0).padStart(2, "0")}`;
+    // Costs and history outlive the person they were about.
+    const missing = order.length > 0 && index < 0 ? "Deleted candidate" : "Candidate";
+    if (opts?.reveal || !blind) return names[id] ?? (opts?.fallbackName ? cleanName(opts.fallbackName) : missing);
+    return index < 0 ? missing : `Candidate ${String(index + 1).padStart(2, "0")}`;
   };
 }

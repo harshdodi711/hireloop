@@ -33,7 +33,7 @@ export function RubricEditor({ jobId, pending }: { jobId: string; pending: Rubri
             Criteria <AiLabel />
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            What every candidate will be scored on, drafted from your job description. Edit anything that is wrong.
+            What every candidate will be scored on, drafted from your job description. Edit anything that is wrong.{" "}
             <strong className="font-medium text-foreground">Importance</strong> (0 to 10) is how much a criterion counts.
             <strong className="font-medium text-foreground"> Required</strong> means the job cannot do without it: a candidate who scores below 2 on a required criterion is ranked below everyone who meets them all.
           </p>

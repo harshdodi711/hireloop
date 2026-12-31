@@ -18,7 +18,7 @@ type ListKey = "must_have" | "nice_to_have";
 const CATEGORIES = [
   { label: "Technical skills", hint: "Shared by the skills below; must-haves count double." },
   { label: "Domain experience", hint: "Same problem space as this role." },
-  { label: "Impact & scope", hint: "Ownership, scale, outcomes. Green and red flags adjust this." },
+  { label: "Impact & scope", hint: "Ownership, scale, outcomes. Good and bad signs adjust this." },
 ];
 
 export function CriteriaTab({ rubric, onChange }: { rubric: Rubric; onChange: (r: Rubric) => void }) {
@@ -179,29 +179,28 @@ function WeightSlider({
   );
 }
 
-const BAR_COLORS = ["bg-primary", "bg-ai", "bg-success", "bg-warning", "bg-chart-5", "bg-muted-foreground"];
-
+/** How much each criterion counts, biggest first. One hue: the length says how much. */
 export function BarPreview({ rubric }: { rubric: Rubric }) {
   const names = ["Technical", "Domain", "Impact", ...rubric.custom_criteria.map((c) => c.name)];
-  const w = weightList(rubric);
+  const rows = weightList(rubric)
+    .map((value, i) => ({ name: names[i], value, id: i }))
+    .filter((r) => r.value > 0)
+    .sort((x, y) => y.value - x.value);
+  const peak = Math.max(...rows.map((r) => r.value), 1);
   return (
-    <div className="mt-5" aria-hidden>
-      <div className="flex h-2 overflow-hidden rounded-full bg-muted">
-        {w.map((v, i) => (
-          <div key={i} className={cn("h-full transition-all", BAR_COLORS[i % BAR_COLORS.length])} style={{ width: `${v}%` }} />
-        ))}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-2xs text-muted-foreground">
-        {w.map((v, i) =>
-          v > 0 ? (
-            <span key={i} className="inline-flex items-center gap-1">
-              <span className={cn("size-2 rounded-full", BAR_COLORS[i % BAR_COLORS.length])} />
-              {names[i]} {v}%
-            </span>
-          ) : null,
-        )}
-      </div>
-    </div>
+    <ul className="mt-5 space-y-2" aria-label="How much each criterion counts">
+      {rows.map((r) => (
+        <li key={r.id} className="grid grid-cols-[minmax(0,14rem)_1fr_2.5rem] items-center gap-3 text-sm">
+          <span className="truncate" title={r.name}>
+            {r.name}
+          </span>
+          <span className="h-2">
+            <span className="block h-full rounded-r bg-primary transition-[width] duration-300" style={{ width: `${(r.value / peak) * 100}%` }} />
+          </span>
+          <span className="text-right tabular-nums">{r.value}%</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

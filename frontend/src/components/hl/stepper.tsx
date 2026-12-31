@@ -66,7 +66,7 @@ export function Stepper({ steps }: { steps: JourneyStep[] }) {
             <span
               className={cn(
                 "truncate text-xs",
-                on ? "font-medium" : "hidden lg:inline",
+                on ? "hidden font-medium sm:inline" : "hidden lg:inline",
                 step.state === "done" && "text-muted-foreground",
                 step.state === "upcoming" || step.state === "skipped" ? "text-muted-foreground/70" : "",
                 step.state === "waiting" && "text-warning",
