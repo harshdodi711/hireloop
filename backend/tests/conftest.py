@@ -40,12 +40,16 @@ def resume_bytes(slug: str) -> bytes:
 
 @pytest.fixture(scope="session")
 def migrated_db() -> None:
-    """Apply migrations once per test session (skips if Postgres is not reachable)."""
+    """Apply migrations once per test session. Without Postgres these tests are skipped on a
+    laptop, but fail in CI: a green check must mean that they ran."""
     result = subprocess.run(
         ["alembic", "upgrade", "head"], cwd=BACKEND, capture_output=True, text=True, check=False
     )
     if result.returncode != 0:
-        pytest.skip(f"database not available for integration tests:\n{result.stderr[-500:]}")
+        reason = f"database not available for integration tests:\n{result.stderr[-500:]}"
+        if os.environ.get("CI"):
+            pytest.fail(reason)
+        pytest.skip(reason)
 
 
 @pytest.fixture

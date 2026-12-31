@@ -3,9 +3,11 @@ import uuid
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, File, Response, UploadFile, status
+from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps import get_graph, get_runs
 from app.api.schemas import (
     CandidateDetail,
     CandidateOut,
@@ -22,6 +24,7 @@ from app.core.models import Document
 from app.services import insight
 from app.services import jobs as svc
 from app.services import pipeline as pipeline_svc
+from app.services.pipeline import RunManager
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -57,6 +60,29 @@ async def list_jobs(session: AsyncSession = Depends(get_session)) -> list[JobSum
 @router.get("/{job_id}", response_model=JobOut)
 async def get_job(job_id: uuid.UUID, session: AsyncSession = Depends(get_session)) -> JobOut:
     return JobOut.model_validate(await svc.get_job(session, job_id))
+
+
+@router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_job(
+    job_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    graph: CompiledStateGraph = Depends(get_graph),
+    runs: RunManager = Depends(get_runs),
+) -> None:
+    """Delete a job with its candidates, resumes, scores and approvals. Cannot be undone."""
+    await pipeline_svc.delete_job(session, graph, runs, job_id)
+
+
+@router.delete("/{job_id}/candidates/{candidate_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_candidate(
+    job_id: uuid.UUID,
+    candidate_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    graph: CompiledStateGraph = Depends(get_graph),
+    runs: RunManager = Depends(get_runs),
+) -> None:
+    """Delete one person: resume, text, scores and interview questions. Cannot be undone."""
+    await pipeline_svc.delete_candidate(session, graph, runs, job_id, candidate_id)
 
 
 @router.patch("/{job_id}/settings", response_model=JobOut)

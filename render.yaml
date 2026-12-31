@@ -27,13 +27,13 @@ services:
         value: recruiter@hireloop.dev
       - key: AUTH_PASSWORD
         sync: false
-      # Gemini free tier for chat and embeddings (see README "Choosing a model provider").
+      # Gemini free tier for chat and embeddings (see README "Models").
       - key: GOOGLE_API_KEY
         sync: false
       - key: MODEL_FAST
         value: google_genai:gemini-3.5-flash-lite
       - key: MODEL_STRONG
-        value: google_genai:gemini-3.5-flash
+        value: google_genai:gemini-3.8-flash
       - key: REASONING_EFFORT
         value: low
       - key: EMBEDDINGS_PROVIDER

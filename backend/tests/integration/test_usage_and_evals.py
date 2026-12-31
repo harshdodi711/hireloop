@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from app.config import get_settings
 from app.core import models as m
 from app.evals import suite
-from app.evals.report import EvalReport, load_latest
+from app.evals.report import load_board
 from app.services import insight
 from app.services import jobs as jobs_svc
 
@@ -59,7 +59,7 @@ async def test_eval_harness_runs_end_to_end_and_cleans_up(
 ) -> None:
     """Plumbing only: the fake model is not a real result, so the numbers here mean nothing."""
     settings = get_settings()
-    monkeypatch.setattr(settings, "eval_dir", _copy_eval_data(tmp_path))
+    monkeypatch.setattr(settings, "eval_results_dir", tmp_path / "results")
 
     report = await suite.run_eval(["retrieval", "ranking", "faithfulness", "bias", "injection"])
 
@@ -78,8 +78,9 @@ async def test_eval_harness_runs_end_to_end_and_cleans_up(
     assert report.dataset["resumes"] == 21
 
     # Saved, loadable, and the temporary job and its usage are gone.
-    loaded = load_latest()
-    assert isinstance(loaded, EvalReport) and len(loaded.metrics) == len(report.metrics)
+    board = load_board()
+    assert board.status == "current" and board.current is not None
+    assert len(board.current.metrics) == len(report.metrics)
     session.expire_all()
     assert await session.scalar(select(func.count()).select_from(m.Job)) == 0
     assert await session.scalar(select(func.count()).select_from(m.LlmUsage)) == 0
@@ -88,12 +89,3 @@ async def test_eval_harness_runs_end_to_end_and_cleans_up(
 async def test_eval_rejects_unknown_checks(session) -> None:
     with pytest.raises(ValueError, match="unknown checks"):
         await suite.run_eval(["nope"], save=False)
-
-
-def _copy_eval_data(tmp_path):
-    import shutil
-
-    src = get_settings().samples_dir.parent / "eval"
-    dst = tmp_path / "eval"
-    shutil.copytree(src, dst)
-    return dst

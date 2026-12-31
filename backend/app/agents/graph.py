@@ -4,10 +4,10 @@
          ^__ rejected __|        [critic loop inside each branch]                |
                                                                                  v
     END <- interview_kit <- approve_shortlist (interrupt)
-         (prepares AI interview sessions)
+         (writes questions)
 
-The recruiter approves twice: the rubric and the shortlist. Shortlisted candidates then receive
-tailored interview scripts ready for the AI interview agent.
+The recruiter approves twice: the rubric and the shortlist. People on the shortlist then get
+tailored questions, used by the AI interview (`services/interviews.py`) or by a person.
 """
 
 from langgraph.checkpoint.base import BaseCheckpointSaver

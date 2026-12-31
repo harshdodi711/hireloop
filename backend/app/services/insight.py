@@ -1,6 +1,7 @@
 """Read-only views for the UI: job counts, candidate detail and the live pipeline snapshot."""
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from langgraph.graph.state import CompiledStateGraph
@@ -10,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.core import models as m
 from app.core.errors import NotFoundError
-from app.core.pricing import cost_usd
+from app.core.pricing import cost_usd, has_price
 from app.services import jobs as jobs_svc
 from app.services import pipeline as pipeline_svc
 
@@ -66,9 +67,7 @@ async def candidate_detail(
     `chunks` is the redacted resume text, in order, so the UI can highlight each cited quote
     in place. It is the same text the models saw; the original is never exposed here.
     """
-    candidate = await session.get(m.Candidate, candidate_id)
-    if candidate is None or candidate.job_id != job_id:
-        raise NotFoundError(f"candidate {candidate_id} not found")
+    candidate = await jobs_svc.get_candidate(session, job_id, candidate_id)
 
     chunks = (
         await session.scalars(
@@ -109,13 +108,9 @@ async def candidate_detail(
         )
     )
     questions: list[dict[str, Any]] = []
-    interview_session_id: str | None = None
-    interview_status: str | None = None
     for a in outreach.all():
         if a.payload.get("candidate_id") == str(candidate_id):
             questions = a.payload.get("questions", [])
-            interview_session_id = a.payload.get("session_id")
-            interview_status = a.payload.get("interview_status")
 
     doc = (
         await session.execute(
@@ -151,8 +146,6 @@ async def candidate_detail(
         ],
         "github": None,
         "interview_questions": questions,
-        "interview_session_id": interview_session_id,
-        "interview_status": interview_status,
     }
 
 
@@ -165,6 +158,26 @@ def _phase(status: m.JobStatus, next_steps: list[str], pending_kind: str | None)
         if node in _PHASE_BY_NODE:
             return _PHASE_BY_NODE[node]
     return "done" if status == m.JobStatus.DONE else "idle"
+
+
+async def _interview_progress(session: AsyncSession, job_id: uuid.UUID) -> dict[str, str]:
+    rows = await session.execute(
+        select(
+            m.Interview.candidate_id,
+            m.Interview.status,
+            func.count(m.InterviewMessage.id),
+            m.Interview.report.is_not(None),
+            m.Interview.report_error.is_not(None),
+        )
+        .outerjoin(m.InterviewMessage, m.InterviewMessage.interview_id == m.Interview.id)
+        .where(m.Interview.job_id == job_id)
+        .group_by(m.Interview.id)
+        .order_by(m.Interview.candidate_id)
+    )
+    return {
+        str(cid): f"{status}:{n}:{'scored' if done else 'failed' if failed else 'open'}"
+        for cid, status, n, done, failed in rows.all()
+    }
 
 
 async def snapshot(
@@ -192,6 +205,9 @@ async def snapshot(
     milestones: dict[str, dict[str, Any]] = {}
     for a in reversed(audit):  # oldest first, so the latest overwrites
         if a.target == f"job:{job_id}":
+            if a.action == "round_started":  # these steps are happening again
+                for done in ("ranked", "shortlist_decided", "interview_ready"):
+                    milestones.pop(done, None)
             milestones[a.action] = a.detail
     names = {f"candidate:{c.id}": c.display_name for c in candidates}
     return {
@@ -202,8 +218,13 @@ async def snapshot(
         "candidates_total": status["candidates_total"],
         "candidates_scored": status["candidates_scored"],
         "candidates_needs_review": status["candidates_needs_review"],
+        "candidates_new": status["candidates_new"],
+        "candidates_undecided": status["candidates_undecided"],
+        "round": status["round"],
         "stages": {str(c.id): c.stage.value for c in candidates},
         "milestones": milestones,
+        # Changes with every interview answer, so the open page follows along.
+        "interviews": await _interview_progress(session, job_id),
         # Critic: how many times it sent a score back for another try.
         "critic_retries": sum(
             max(0, int(a.detail.get("critic_attempts", 1)) - 1) for a in screened
@@ -393,4 +414,50 @@ async def overview(session: AsyncSession) -> dict[str, Any]:
             "by_job": sorted(by_job.values(), key=lambda r: r["cost_usd"], reverse=True),
             "unpriced_models": sorted(unpriced),
         },
+    }
+
+
+async def usage_report(session: AsyncSession, days: int) -> dict[str, Any]:
+    """AI use over the last `days` days (UTC): per day, per agent step and per model."""
+    today = datetime.now(UTC).date()
+    first = today - timedelta(days=days - 1)
+    day = func.date(func.timezone("UTC", m.LlmUsage.created_at))
+    rows = await session.execute(
+        select(
+            day,
+            m.LlmUsage.node,
+            m.LlmUsage.model,
+            func.count(),
+            func.coalesce(func.sum(m.LlmUsage.input_tokens), 0),
+            func.coalesce(func.sum(m.LlmUsage.output_tokens), 0),
+        )
+        .where(day >= first)
+        .group_by(day, m.LlmUsage.node, m.LlmUsage.model)
+    )
+
+    def bucket(name: str) -> dict[str, Any]:
+        return {"name": name, "calls": 0, "tokens": 0, "cost_usd": 0.0}
+
+    # Every day is present, so a quiet day shows as zero instead of disappearing.
+    by_day = {d: bucket(d) for d in ((first + timedelta(days=i)).isoformat() for i in range(days))}
+    by_step: dict[str, dict[str, Any]] = {}
+    by_model: dict[str, dict[str, Any]] = {}
+    for on, node, model, calls, tokens_in, tokens_out in rows.all():
+        for b in (
+            by_day[on.isoformat()],
+            by_step.setdefault(node, bucket(node)),
+            by_model.setdefault(model, bucket(model)),
+        ):
+            b["calls"] += calls
+            b["tokens"] += int(tokens_in) + int(tokens_out)
+            b["cost_usd"] += cost_usd(model, int(tokens_in), int(tokens_out)) or 0.0
+
+    def biggest_first(groups: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+        return sorted(groups.values(), key=lambda b: b["tokens"], reverse=True)
+
+    return {
+        "by_day": list(by_day.values()),
+        "by_step": biggest_first(by_step),
+        "by_model": biggest_first(by_model),
+        "unpriced_models": sorted(name for name in by_model if not has_price(name)),
     }

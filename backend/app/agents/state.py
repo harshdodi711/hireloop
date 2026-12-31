@@ -6,7 +6,7 @@ Postgres checkpointer can serialise it.
 """
 
 import operator
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 from pydantic import BaseModel, Field
 
@@ -42,8 +42,11 @@ class ScreeningResult(BaseModel):
 
 
 class Verdict(BaseModel):
-    criterion: str
+    criterion: str = Field(description="Exact criterion name from the rubric")
     supported: bool
+    max_score: float = Field(
+        ge=0, le=SCORE_MAX, description="The highest score these quotes justify"
+    )
     reason: str
 
 
@@ -61,8 +64,16 @@ class InterviewKit(BaseModel):
     questions: list[InterviewQuestion]
 
 
+class InterviewTurn(BaseModel):
+    action: Literal["follow_up", "clarify", "move_on"]
+    message: str
+
+
 class PipelineState(TypedDict, total=False):
+    """Holds ids and scores, never names: checkpoints outlive a deleted candidate."""
+
     job_id: str
+    round: int  # 1 is the first run; later rounds score late applicants
     rubric_id: str
     rubric: list[dict[str, Any]]  # approved or pending criteria
     feedback: str  # recruiter notes when a rubric is rejected

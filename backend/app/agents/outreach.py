@@ -1,8 +1,8 @@
-"""Shortlist approval and AI interview handoff preparation.
+"""Shortlist approval and interview preparation.
 
-After the recruiter confirms the shortlist, `interview_kit` generates tailored interview questions
-for each shortlisted candidate and marks them ready for the AI Interview Avatar agent—without
-drafting or sending any emails.
+After the recruiter confirms the shortlist, `interview_kit` writes tailored questions for each
+person on it. The recruiter then uses them in person, or makes a private link for the AI interview
+(`services/interviews.py`). Nothing is sent to candidates by the app.
 """
 
 import json
@@ -14,6 +14,7 @@ from langgraph.graph import END
 from langgraph.types import interrupt
 from sqlalchemy import select
 
+from app.agents.scoring import match_names
 from app.agents.state import InterviewKit, PipelineState
 from app.core import llm
 from app.core import models as m
@@ -48,6 +49,9 @@ async def approve_shortlist(state: PipelineState) -> dict[str, Any]:
 
     job_id = uuid.UUID(state["job_id"])
     async with session_scope() as s:
+        # Someone may have been deleted while the shortlist was waiting.
+        present = {str(c.id) for c in await jobs_svc.list_candidates(s, job_id)}
+        chosen = [cid for cid in chosen if cid in present]
         approval = await s.get(m.Approval, uuid.UUID(state["shortlist_approval_id"]))
         if approval is None:
             raise NotFoundError("shortlist approval not found")
@@ -57,9 +61,9 @@ async def approve_shortlist(state: PipelineState) -> dict[str, Any]:
         job = await jobs_svc.get_job(s, job_id)
         if chosen:
             for cid in chosen:
-                candidate = await s.get(m.Candidate, uuid.UUID(cid))
-                if candidate is not None:
-                    candidate.stage = m.CandidateStage.SHORTLISTED
+                (
+                    await jobs_svc.get_candidate(s, job_id, uuid.UUID(cid))
+                ).stage = m.CandidateStage.SHORTLISTED
             job.status = m.JobStatus.RUNNING
         else:
             job.status = m.JobStatus.DONE
@@ -71,7 +75,7 @@ def route_after_shortlist(state: PipelineState) -> str:
     return "interview_kit" if state.get("shortlist") else END
 
 
-# ---------- AI interview handoff ----------
+# ---------- interview questions ----------
 
 
 def _notes(evals: list[m.Evaluation]) -> str:
@@ -90,13 +94,13 @@ def _notes(evals: list[m.Evaluation]) -> str:
 
 
 async def interview_kit(state: PipelineState) -> dict[str, Any]:
-    """Prepare tailored interview questions and an AI interview session for each shortlisted
-    candidate. Re-running after a crash reuses kits already generated.
-    """
+    """Prepare interview questions for each shortlisted candidate. Re-running after a crash
+    reuses the sets already written."""
     job_id = uuid.UUID(state["job_id"])
     shortlist = state["shortlist"]
     now = datetime.now(UTC)
 
+    names = [str(c["name"]) for c in state["rubric"]]
     kit_ids: list[str] = []
     async with session_scope() as s:
         job = await jobs_svc.get_job(s, job_id)
@@ -136,7 +140,6 @@ async def interview_kit(state: PipelineState) -> dict[str, Any]:
                 rubric=json.dumps(state["rubric"], indent=2),
                 notes=_notes(list(evals)),
             )
-            session_id = str(uuid.uuid4())
             handoff = m.Approval(
                 job_id=job_id,
                 kind=m.ApprovalKind.OUTREACH,
@@ -144,11 +147,14 @@ async def interview_kit(state: PipelineState) -> dict[str, Any]:
                 decided_at=now,
                 payload={
                     "candidate_id": cid,
-                    "display_name": candidate.display_name,
-                    "mode": "ai_interview",
-                    "interview_status": "ready",
-                    "session_id": session_id,
-                    "questions": [q.model_dump() for q in kit.questions],
+                    "questions": [
+                        {
+                            **q.model_dump(),
+                            # The model may reword a name; the interview is scored on the real one.
+                            "criterion": match_names([q.criterion], names).get(0, q.criterion),
+                        }
+                        for q in kit.questions
+                    ],
                 },
             )
             s.add(handoff)
@@ -160,7 +166,6 @@ async def interview_kit(state: PipelineState) -> dict[str, Any]:
                     "agent:interview_kit",
                     "interview_prepared",
                     f"candidate:{candidate.id}",
-                    session_id=session_id,
                     questions=len(kit.questions),
                 )
             )

@@ -49,8 +49,6 @@ async def test_candidate_detail_lets_the_ui_highlight_every_quote(session, graph
 
     assert detail["rank"]["rank"] == 1 and detail["rank"]["of"] == 3
     assert len(detail["interview_questions"]) == 5
-    assert detail["interview_session_id"]
-    assert detail["interview_status"] == "ready"
     text = " ".join(c["text"] for c in detail["chunks"]).lower()
     assert detail["evaluations"] and detail["chunks"]
     for ev in detail["evaluations"]:

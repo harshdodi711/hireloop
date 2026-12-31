@@ -202,6 +202,46 @@ class Approval(TimestampMixin, Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class InterviewStatus(enum.StrEnum):
+    READY = "ready"  # the link exists, the candidate has not started
+    IN_PROGRESS = "in_progress"
+    FINISHED = "finished"  # answers are in; `report` follows, or `report_error` says why not
+
+
+class Interview(TimestampMixin, Base):
+    """One candidate's written interview with the AI. The link holds the token: whoever has it can
+    answer, so it is long, random, expires, and is replaced when a new link is made."""
+
+    __tablename__ = "interviews"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    candidate_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete="CASCADE"), unique=True
+    )
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    status: Mapped[InterviewStatus] = mapped_column(String(20), default=InterviewStatus.READY)
+    questions: Mapped[list[Any]]  # [{criterion, question, why}], fixed when the link is made
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    report: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    report_error: Mapped[str | None] = mapped_column(Text)
+
+
+class InterviewMessage(TimestampMixin, Base):
+    __tablename__ = "interview_messages"
+    __table_args__ = (UniqueConstraint("interview_id", "ordinal", name="uq_interview_ordinal"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    interview_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interviews.id", ondelete="CASCADE"))
+    ordinal: Mapped[int] = mapped_column(Integer)
+    question: Mapped[int] = mapped_column(Integer)  # index into the interview's questions
+    kind: Mapped[str] = mapped_column(String(20))  # question | follow_up | clarify | answer
+    lead: Mapped[str | None] = mapped_column(Text)  # a short link sentence before a new question
+    text: Mapped[str] = mapped_column(Text)
+
+
 class LlmUsage(TimestampMixin, Base):
     __tablename__ = "llm_usage"
 

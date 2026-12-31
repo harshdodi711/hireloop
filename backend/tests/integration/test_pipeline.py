@@ -73,9 +73,7 @@ async def test_full_run_to_ai_interview_ready(session, graph, fake) -> None:
     assert len(kits) == 2
     for kit in kits:
         assert kit.status == m.ApprovalStatus.APPROVED
-        assert kit.payload["mode"] == "ai_interview"
-        assert kit.payload["interview_status"] == "ready"
-        assert kit.payload["session_id"]
+        assert "display_name" not in kit.payload  # names are looked up, never copied
         assert len(kit.payload["questions"]) == 5
 
     stages = {str(c.id): c.stage for c in await flow.candidates()}
@@ -84,7 +82,7 @@ async def test_full_run_to_ai_interview_ready(session, graph, fake) -> None:
     assert stages[ids[2]] == m.CandidateStage.SCREENING
 
     actions = [a.action for a in (await session.scalars(select(m.AuditLog))).all()]
-    assert "send_email" not in actions  # no emails are sent; candidates enter AI interview queue
+    assert "send_email" not in actions  # nothing is sent to candidates
     assert "interview_ready" in actions
 
 

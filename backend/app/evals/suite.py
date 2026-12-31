@@ -32,7 +32,7 @@ from app.core.errors import CriticRejectedError
 from app.core.logging import log
 from app.core.pricing import cost_usd
 from app.evals import metrics
-from app.evals.report import EvalReport, Metric, latest_path
+from app.evals.report import EvalReport, Metric, current_prompt_versions, save_report
 from app.rag.retrieve import search
 from app.services import jobs as jobs_svc
 
@@ -425,12 +425,8 @@ async def run_eval(only: list[str] | None = None, *, save: bool = True) -> EvalR
     report = EvalReport(
         created_at=datetime.now(UTC),
         models={"fast": settings.model_fast, "strong": settings.model_strong},
-        embeddings=settings.embeddings_provider
-        + (
-            f" ({settings.embedding_model})"
-            if settings.embeddings_provider != "fake"
-            else " (no semantics)"
-        ),
+        embeddings=settings.embeddings_name,
+        prompt_versions=current_prompt_versions(),
         dataset={
             "resumes": len(ids),
             "retrieval_queries": len(retrieval),
@@ -443,10 +439,9 @@ async def run_eval(only: list[str] | None = None, *, save: bool = True) -> EvalR
             "not how it performs on real hiring data.",
             "Ranking labels are one person's judgement.",
             "Faithfulness is judged by the same critic prompt and model, so it can share its blind spots.",
+            "Results describe only the models listed here. Another model needs its own run.",
         ],
     )
     if save:
-        path = latest_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+        save_report(report)
     return report

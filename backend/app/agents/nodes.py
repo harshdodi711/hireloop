@@ -18,20 +18,14 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
 
-from app.agents.critic import evidence_issues, judge_support
-from app.agents.scoring import (
-    Issue,
-    apply_critic_caps,
-    dropped_evidence,
-    normalise_screening,
-    rank_candidates,
-)
+from app.agents.critic import checked_scores
+from app.agents.scoring import rank_candidates
 from app.agents.state import SCORE_MAX, PipelineState, RubricDraft, ScreeningResult
 from app.config import get_settings
 from app.core import llm
 from app.core import models as m
 from app.core.db import session_scope
-from app.core.errors import CriticRejectedError, NotFoundError, PermanentError
+from app.core.errors import NotFoundError, PermanentError
 from app.core.llm import load_prompt
 from app.core.logging import log
 from app.rag.retrieve import search
@@ -62,25 +56,13 @@ def _audit(actor: str, action: str, target: str, **detail: Any) -> m.AuditLog:
 # ---------- rubric ----------
 
 
-async def _locked_rubric(s: AsyncSession, job_id: uuid.UUID) -> m.Rubric | None:
-    return await s.scalar(
-        select(m.Rubric)
-        .where(
-            m.Rubric.job_id == job_id,
-            m.Rubric.spec.is_not(None),
-            m.Rubric.approved_at.is_not(None),
-        )
-        .order_by(m.Rubric.created_at.desc())
-        .limit(1)
-    )
-
-
 async def draft_rubric(state: PipelineState) -> dict[str, Any]:
     job_id = uuid.UUID(state["job_id"])
     async with session_scope() as s:
-        locked = await _locked_rubric(s, job_id)
+        locked = await jobs_svc.approved_rubric(s, job_id)
         if locked is not None:
-            # HR built and locked this rubric at intake: score against it exactly as saved.
+            # Already agreed, either locked at intake or approved in an earlier round. Late
+            # applicants must be scored against exactly the same criteria as everyone else.
             return {
                 "rubric_id": str(locked.id),
                 "rubric": locked.criteria,
@@ -121,7 +103,9 @@ async def draft_rubric(state: PipelineState) -> dict[str, Any]:
 async def approve_rubric(state: PipelineState) -> dict[str, Any]:
     """Pause until the recruiter approves, edits or rejects the rubric."""
     if state.get("locked"):
-        return await _start_screening(uuid.UUID(state["job_id"]), state["rubric"])
+        return await _start_screening(
+            uuid.UUID(state["job_id"]), state["rubric"], only_new=state.get("round", 1) > 1
+        )
     decision: dict[str, Any] = interrupt(
         {
             "kind": "rubric",
@@ -169,20 +153,20 @@ async def approve_rubric(state: PipelineState) -> dict[str, Any]:
         }
 
 
-async def _start_screening(job_id: uuid.UUID, criteria: list[dict[str, Any]]) -> dict[str, Any]:
+async def _start_screening(
+    job_id: uuid.UUID, criteria: list[dict[str, Any]], *, only_new: bool
+) -> dict[str, Any]:
     """A locked rubric needs no approval: mark the job running and fan out screening."""
     async with session_scope() as s:
         job = await jobs_svc.get_job(s, job_id)
         job.status = m.JobStatus.RUNNING
-        ids = await s.scalars(
-            select(m.Candidate.id)
-            .where(m.Candidate.job_id == job_id)
-            .order_by(m.Candidate.created_at, m.Candidate.id)
-        )
+        people = await jobs_svc.list_candidates(s, job_id)
         return {
             "approved": True,
             "rubric": criteria,
-            "candidate_ids": [str(i) for i in ids.all()],
+            "candidate_ids": [
+                str(c.id) for c in people if not only_new or c.stage == m.CandidateStage.NEW
+            ],
             "feedback": "",
         }
 
@@ -244,8 +228,8 @@ async def _screen_once(
 ) -> int:
     """Screen, let the critic check it, re-screen with feedback, then save.
 
-    Nothing is written until the critic passes the scores. If it still objects after
-    `critic_max_retries` re-screens, the candidate goes to needs_review.
+    Nothing is written until the critic has had its say (`checked_scores`). If the output stays
+    unusable, the candidate goes to needs_review.
     """
     settings = get_settings()
     async with session_scope() as s:
@@ -254,15 +238,9 @@ async def _screen_once(
         if candidate is None:
             raise NotFoundError(f"candidate {candidate_id} not found")
         sources = await _gather_sources(s, job_id, candidate, criteria)
-        texts = {sid: src.text for sid, src in sources.items()}
 
-        feedback = "none"
-        issues: list[Issue] = []
-        lowered = 0
-        rows: list[dict[str, Any]] = []
-        attempt = 0
-        for attempt in range(1, settings.critic_max_retries + 2):
-            result = await llm.structured_call(
+        async def ask(feedback: str) -> ScreeningResult:
+            return await llm.structured_call(
                 ScreeningResult,
                 "screen",
                 tier="fast",
@@ -275,29 +253,16 @@ async def _screen_once(
                 resume_chunks=_format_sources(sources),
                 feedback=feedback,
             )
-            rows = normalise_screening(result, criteria, texts)
-            issues = evidence_issues(rows)
-            if not issues and settings.critic_llm_judge:
-                issues = await judge_support(
-                    s, job_id=job_id, candidate_id=candidate_id, criteria=criteria, rows=rows
-                )
-            if not issues:
-                break
-            log.info(
-                "critic_rejected",
-                candidate_id=str(candidate_id),
-                attempt=attempt,
-                issues=[str(i) for i in issues],
-                dropped=dropped_evidence(result, texts),
-                sources=len(texts),
-            )
-            feedback = " | ".join(str(i) for i in issues)
-        else:
-            # The screener never satisfied the critic. If nothing it cited can be verified the
-            # output is unusable; otherwise the critic's verdict wins and lowers the scores.
-            if not any(r["evidence"] for r in rows):
-                raise CriticRejectedError("no cited quote could be verified against the resume")
-            rows, lowered = apply_critic_caps(rows, issues)
+
+        checked = await checked_scores(
+            s,
+            ask,
+            criteria=criteria,
+            sources={sid: src.text for sid, src in sources.items()},
+            job_id=job_id,
+            candidate_id=candidate_id,
+        )
+        rows = checked.rows
 
         model_name = settings.model_fast
         version = load_prompt("screen")[2]
@@ -322,15 +287,15 @@ async def _screen_once(
         )
         candidate.stage = m.CandidateStage.SCREENING
         flags = [f for f in candidate.flags if f != "critic_adjusted"]
-        candidate.flags = [*flags, "critic_adjusted"] if lowered else flags
+        candidate.flags = [*flags, "critic_adjusted"] if checked.lowered else flags
         s.add(
             _audit(
                 "agent:screen_candidate",
                 "screened",
                 f"candidate:{candidate_id}",
                 criteria=len(rows),
-                critic_attempts=attempt,
-                critic_lowered=lowered,
+                critic_attempts=checked.attempts,
+                critic_lowered=checked.lowered,
             )
         )
         return len(rows)
@@ -381,7 +346,12 @@ async def screen_candidate(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 async def rank(state: PipelineState) -> dict[str, Any]:
-    """Rank in code, then queue the shortlist for the recruiter's approval."""
+    """Rank in code, then queue the shortlist for the recruiter's approval.
+
+    A later round ranks the new people among everyone already scored, but proposes only those
+    without a decision yet. Someone is suggested if they are good enough for the original
+    shortlist size, so a strong late applicant is suggested and an average one is not.
+    """
     job_id = uuid.UUID(state["job_id"])
     controls = state.get("controls") or {}
     size = int(controls.get("shortlist_size") or get_settings().shortlist_size)
@@ -390,6 +360,9 @@ async def rank(state: PipelineState) -> dict[str, Any]:
     screened = [uuid.UUID(c) for c in state.get("screened", [])]
     scores: dict[str, dict[str, float]] = {}
     async with session_scope() as s:
+        people = await jobs_svc.list_candidates(s, job_id)
+        if state.get("round", 1) > 1:
+            screened = [c.id for c in people if c.stage != m.CandidateStage.NEEDS_REVIEW]
         if screened:
             rows = await s.execute(
                 select(m.Evaluation.candidate_id, m.Evaluation.criterion, m.Evaluation.score).where(
@@ -401,26 +374,21 @@ async def rank(state: PipelineState) -> dict[str, Any]:
         job = await jobs_svc.get_job(s, job_id)
         ranking = rank_candidates(state["rubric"], scores)
         s.add(_audit("agent:rank", "ranked", f"job:{job_id}", candidates=len(ranking)))
-        if not ranking:
-            job.status = m.JobStatus.DONE  # nothing to shortlist
+        undecided = {str(c.id) for c in people if c.stage == m.CandidateStage.SCREENING}
+        open_rows = [r for r in ranking if r["candidate_id"] in undecided]
+        if not open_rows:
+            job.status = m.JobStatus.DONE  # nobody left to decide on
             return {"ranking": [], "shortlist": []}
 
-        names = {
-            c.id: c.display_name
-            for c in (
-                await s.scalars(select(m.Candidate).where(m.Candidate.id.in_(screened)))
-            ).all()
-        }
-        top = [
-            {**r, "display_name": names[uuid.UUID(r["candidate_id"])]}
-            for r in ranking[: max(size * 2, 10)]
-        ]
-        suggested = [
+        good_enough = [
             r["candidate_id"]
             for r in ranking
             if not r["must_have_gaps"] and float(r["score"]) >= min_score
         ][:size]
-        payload = {"candidates": top, "suggested": suggested}
+        payload = {
+            "candidates": open_rows[: max(size * 2, 10)],
+            "suggested": [cid for cid in good_enough if cid in undecided],
+        }
 
         # Idempotent: a re-run after a crash refreshes the open proposal instead of adding one.
         approval = await s.scalar(

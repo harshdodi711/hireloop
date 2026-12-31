@@ -72,18 +72,27 @@ def search(
     run_async(_run())
 
 
+def _with_provider(model: str | None) -> str | None:
+    """Accept "gemini-3.8-flash" as well as "google_genai:gemini-3.8-flash"."""
+    return model if model is None or ":" in model else f"google_genai:{model}"
+
+
 @app.command("eval")
 def run_evals(
     only: str = typer.Option(None, help="Comma-separated checks to run (default: all)"),
-    no_save: bool = typer.Option(
-        False, "--no-save", help="Print only; do not write data/eval/latest.json"
-    ),
+    fast: str = typer.Option(None, help="Scoring model to test instead of MODEL_FAST"),
+    strong: str = typer.Option(None, help="Strong model to test instead of MODEL_STRONG"),
+    no_save: bool = typer.Option(False, "--no-save", help="Print only; do not save the report"),
     strict: bool = typer.Option(False, help="Exit with an error if any check misses its target"),
 ) -> None:
     """Measure ranking, faithfulness, retrieval, consistency, bias and injection resistance.
 
-    Calls the real models (a few cents). Results are written to data/eval/latest.json.
+    Calls the real models (a few cents). Each set of models keeps its own report, so running
+    this with --fast or --strong adds a row to the comparison on the Evaluations page:
+
+        uv run hireloop eval --strong gemini-3.8-flash
     """
+    from app.core.llm import use_models
     from app.evals.suite import CHECKS, run_eval
 
     # Targets contain symbols such as "≥"; Windows consoles default to a narrower encoding.
@@ -91,9 +100,12 @@ def run_evals(
         getattr(stream, "reconfigure", lambda **_: None)(encoding="utf-8", errors="replace")
 
     checks = [c.strip() for c in only.split(",")] if only else None
+    # A partial run would replace a full report with a few checks, so it is only printed.
+    save = not no_save and checks is None
     typer.echo(f"Running: {', '.join(checks or CHECKS)}  (this calls the models)\n")
     try:
-        report = run_async(run_eval(checks, save=not no_save))
+        with use_models(_with_provider(fast), _with_provider(strong)):
+            report = run_async(run_eval(checks, save=save))
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
 
@@ -108,8 +120,10 @@ def run_evals(
         else "unknown (model price not listed)"
     )
     typer.echo(f"\nmodels: {report.models}   embeddings: {report.embeddings}   cost: {cost}")
-    if not no_save:
-        typer.echo("saved to data/eval/latest.json")
+    if save:
+        typer.echo("saved: see the Evaluations page")
+    elif checks is not None:
+        typer.echo("not saved: run every check to publish a report")
     if strict and any(metric.passed is False for metric in report.metrics):
         raise typer.Exit(code=1)
 

@@ -1,11 +1,11 @@
 from fastapi import APIRouter
 
-from app.evals.report import EvalReport, load_latest
+from app.evals.report import EvalBoard, load_board
 
 router = APIRouter(prefix="/evals", tags=["evals"])
 
 
-@router.get("/latest", response_model=EvalReport | None)
-async def latest_eval() -> EvalReport | None:
-    """The most recent `hireloop eval` report, or null if none has been run."""
-    return load_latest()
+@router.get("", response_model=EvalBoard)
+async def eval_board() -> EvalBoard:
+    """Saved `hireloop eval` reports, and whether one describes the models in use now."""
+    return load_board()
